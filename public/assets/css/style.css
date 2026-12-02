@@ -2,42 +2,79 @@
    着物レンタル在庫管理システム　共通スタイル（public/assets/css/style.css）
 
    ・すべての画面で、この1つのファイルを読み込む（includes/layout/header.php）
-   ・色の基本は、えんじ色（#7a2e3a）。ボタン・ヘッダー・リンクに使う
-   ・注意してほしいところは黄色、エラーは赤、成功は緑で表す
+   ・色・角丸・影は、最初の「変数」にまとめる。色を変えたいときは、ここだけ直す
+   ・メインの色はくすみローズ。押してほしいボタンと、今いる場所だけに使う
+   ・注意は黄色、エラーと出庫は赤、成功と入庫は緑、移動は青で表す
    ===================================================================== */
+
+
+/* ---------------------------------------------------------------------
+   0. 変数（デザインのルール）
+   --------------------------------------------------------------------- */
+:root {
+  /* メインの色 */
+  --color-primary: #b5477a;        /* ボタン・リンク・今いるメニュー */
+  --color-primary-hover: #9a3a67;  /* ボタンにマウスを乗せたとき */
+  --color-primary-soft: #fbeef4;   /* 選んでいるメニューの背景など */
+
+  /* 文字・線・背景 */
+  --color-text: #1f2328;
+  --color-text-muted: #616872;     /* 補足の文字、表の見出し */
+  --color-border: #e2e5e9;         /* カードや表の線 */
+  --color-border-strong: #cfd4da;  /* 入力欄の枠 */
+  --color-bg: #f8f6f7;             /* 画面の背景 */
+  --color-surface: #ffffff;        /* カードの白 */
+  --color-surface-muted: #f8f9fa;  /* 表の見出しの背景 */
+
+  /* 意味のある色（文字色と、淡い背景色の組） */
+  --color-success: #1f7a45; --color-success-soft: #e8f5ec;
+  --color-warning: #8a5a00; --color-warning-soft: #fff4dc;
+  --color-danger:  #b42318; --color-danger-soft:  #fdecea;
+  --color-info:    #1d5fa8; --color-info-soft:    #e9f1fb;
+
+  /* 形 */
+  --radius: 12px;      /* カード */
+  --radius-sm: 6px;    /* ボタン・入力欄 */
+  --shadow: 0 1px 2px rgba(16, 24, 40, .06);
+  --focus-ring: 0 0 0 3px rgba(181, 71, 122, .2);
+}
 
 
 /* ---------------------------------------------------------------------
    1. 基本
    --------------------------------------------------------------------- */
 
-/* 幅と高さに、余白（padding）と線（border）を含めて計算する。
-   幅を指定したときに、はみ出しにくくするための定番の設定 */
 * { box-sizing: border-box; }
 
-/* 画面全体の文字と背景 */
 body {
   margin: 0;
-  font-family: "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif;
-  font-size: 16px;
-  line-height: 1.7;
-  color: #333;
-  background: #f6f5f2;   /* 真っ白より目が疲れにくい、少し温かみのある灰色 */
+  font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--color-text);
+  background: var(--color-bg);
 }
 
-/* リンクの色（基本の色に合わせる） */
-a { color: #7a2e3a; }
+a { color: var(--color-primary); text-decoration: none; }
+a:hover { text-decoration: underline; }
 
-/* 画面の中身の幅。広い画面でも 1000px より広がらず、中央に寄せる */
+/* 画面の中身。広い画面でも 1200px より広がらない */
 .container {
-  max-width: 1000px;
+  max-width: 1200px;
   margin: 0 auto;
-  padding: 24px 16px;
+  padding: 24px;
 }
 
-/* 見出し。h1 は画面のタイトル、h2 は画面の中の区切り（「明細」「中身」など） */
-h1 { font-size: 1.5rem; margin: 0 0 16px; }
-h2 { font-size: 1.2rem; margin: 24px 0 8px; }
+/* h1 は画面のタイトル、h2 は画面の中の区切り（「明細」「中身」など） */
+h1 { font-size: 22px; line-height: 1.3; margin: 0 0 16px; }
+h2 { font-size: 16px; margin: 24px 0 10px; }
+
+/* 数字は、桁の幅をそろえる（表で縦に並べたときに見比べやすい） */
+.num, td.num, th.num { font-variant-numeric: tabular-nums; }
+
+/* 補足の文字 */
+.note, .muted { color: var(--color-text-muted); }
+.note { font-size: 13px; }
 
 
 /* ---------------------------------------------------------------------
@@ -47,146 +84,287 @@ h2 { font-size: 1.2rem; margin: 24px 0 8px; }
 /* 画面のいちばん上の帯（アプリ名と、ログイン中のユーザー名） */
 .site-header {
   display: flex;
-  justify-content: space-between;   /* アプリ名を左、ユーザー名を右に */
+  justify-content: space-between;
   align-items: center;
-  flex-wrap: wrap;                  /* 画面が狭いときは折り返す */
+  flex-wrap: wrap;
   gap: 8px;
-  padding: 12px 16px;
-  background: #7a2e3a;
-  color: #fff;
+  min-height: 56px;
+  padding: 8px 24px;
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
 }
-.site-title { color: #fff; font-weight: bold; text-decoration: none; }
-.user-info { display: flex; align-items: center; gap: 12px; }
+.site-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--color-text);
+  font-weight: 700;
+  text-decoration: none;
+}
+.site-title:hover { text-decoration: none; }
+/* アプリ名の前の四角い印 */
+.site-title::before {
+  content: "着";
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-sm);
+  background: var(--color-primary);
+  color: #fff;
+  font-size: 13px;
+}
+.user-info { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--color-text-muted); }
 .user-info form { margin: 0; }
 
-/* 共通メニュー（商品一覧・箱一覧・…） */
-.site-nav { background: #fff; border-bottom: 1px solid #ddd; }
+/* 共通メニュー（段階2で左のメニューに作り直す） */
+.site-nav { background: var(--color-surface); border-bottom: 1px solid var(--color-border); }
 .site-nav ul {
   display: flex;
-  flex-wrap: wrap;        /* 画面が狭いときは、メニューを折り返す */
-  max-width: 1000px;
+  flex-wrap: wrap;
+  max-width: 1200px;
   margin: 0 auto;
-  padding: 0 8px;
+  padding: 0 16px;
   list-style: none;
 }
 .site-nav a {
   display: block;
-  padding: 10px 12px;
+  padding: 12px 12px 10px;
+  color: var(--color-text-muted);
+  font-size: 14px;
   text-decoration: none;
-  color: #333;
+  border-bottom: 2px solid transparent;
 }
-/* 今開いている画面のメニューに、下線を付けて目立たせる（nav.php が付ける） */
-.site-nav a.is-current { border-bottom: 3px solid #7a2e3a; font-weight: bold; }
+.site-nav a:hover { color: var(--color-text); }
+.site-nav a.is-current { color: var(--color-primary); border-bottom-color: var(--color-primary); font-weight: 600; }
 
 /* 画面のいちばん下 */
-.site-footer { text-align: center; padding: 24px; color: #888; }
+.site-footer { text-align: center; padding: 24px; color: #9aa1a9; font-size: 12px; }
 
 
 /* ---------------------------------------------------------------------
-   3. メッセージ
+   3. カード・見出しの行
+   --------------------------------------------------------------------- */
+
+/* 白いまとまり。表・検索・入力欄などを入れる */
+.card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.card + .card { margin-top: 16px; }
+.card-body { padding: 16px 20px; }
+
+/* カードの上の見出しの帯（「受取待ち」「最近の操作」など） */
+.card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--color-border);
+}
+.card-head h2 { margin: 0; font-size: 15px; }
+.card-head a { font-size: 13px; }
+
+/* 画面の上の行：左にタイトルと説明、右に主な操作のボタン */
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  margin-bottom: 16px;
+}
+.page-header h1 { margin: 0; }
+.page-header .sub { margin-top: 4px; font-size: 13px; color: var(--color-text-muted); }
+
+
+/* ---------------------------------------------------------------------
+   4. メッセージ
    --------------------------------------------------------------------- */
 
 /* 登録の完了やエラーのメッセージ（header.php のフラッシュメッセージなど） */
-.flash { padding: 10px 14px; border-radius: 4px; }
-.flash-success { background: #e6f4ea; color: #1e6b34; }   /* 成功：緑 */
-.flash-error   { background: #fde8e8; color: #9b1c1c; }   /* エラー：赤 */
+.flash {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  font-size: 14px;
+}
+.flash-success { background: var(--color-success-soft); color: var(--color-success); border-color: #bfe3cb; }
+.flash-error   { background: var(--color-danger-soft);  color: var(--color-danger);  border-color: #f4c7c2; }
 
-/* 「よろしいですか？」の確認（商品の廃番、拠点の停止、箱の廃止など） */
+/* 「よろしいですか？」の確認（商品の廃番、拠点の停止、箱の廃止、受取確認など） */
 .confirm-box {
-  margin: 16px 0;
-  padding: 16px;
-  background: #fff8e6;
-  border: 1px solid #e6c46b;
-  border-radius: 4px;
+  margin: 0 0 16px;
+  padding: 16px 20px;
+  background: var(--color-warning-soft);
+  border: 1px solid #f1d9a6;
+  border-radius: var(--radius);
 }
+.confirm-box p { margin-top: 0; }
 
-/* 注意してほしいこと（例：所属拠点以外の拠点に入庫するとき） */
+/* 注意してほしいこと（例：所属拠点以外の拠点を操作するとき） */
 .warning-box {
-  padding: 10px 14px;
-  background: #fff3cd;
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  background: var(--color-warning-soft);
+  color: #6b4700;
   border-left: 4px solid #e0a800;
+  border-radius: var(--radius-sm);
+  font-size: 14px;
 }
-
-/* 表の下などに添える、小さな補足の文字 */
-.note { font-size: 0.9rem; color: #666; }
 
 
 /* ---------------------------------------------------------------------
-   4. 表
+   5. 表
    --------------------------------------------------------------------- */
 
-/* 表を囲む枠。画面より表が広いときは、表だけを横にスクロールできるようにする */
-.table-wrap { overflow-x: auto; }
+/* 表を囲む枠。白いカードにして、表が広いときは表だけを横にスクロールさせる */
+.table-wrap {
+  overflow-x: auto;
+  margin-bottom: 16px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+/* カードの中に表を入れたときは、枠を二重にしない */
+.card .table-wrap { margin: 0; border: none; border-radius: 0; box-shadow: none; }
 
-table { width: 100%; border-collapse: collapse; background: #fff; }
-th, td { padding: 8px 10px; border-bottom: 1px solid #e5e5e5; text-align: left; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; background: transparent; }
+th, td { padding: 11px 12px; border-bottom: 1px solid #eef0f2; text-align: left; vertical-align: middle; }
+th {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  background: var(--color-surface-muted);
+  white-space: nowrap;
+}
+th:first-child, td:first-child { padding-left: 20px; }
+th:last-child,  td:last-child  { padding-right: 20px; }
+tr:last-child > td { border-bottom: none; }
+tbody tr:hover > td { background: #fdf7fa; }
 
-/* 見出しは中央揃え。勝手に折り返さない（改行したいときは <br> を入れる） */
-th { background: #f0eeea; white-space: nowrap; text-align: center; }
+/* 数のセルは右揃え。見出しにも class="num" を付けると、見出しも右揃えになる */
+td.num, th.num { text-align: right; }
 
-/* 数のセルは右揃え（桁が揃って、大きさを見比べやすい）。td に class="num" を付ける */
-td.num { text-align: right; }
+/* 見出しが左の列にある表（商品詳細の情報、確認画面など） */
+.detail-table th {
+  width: 9em;
+  font-size: 13px;
+  border-right: 1px solid #eef0f2;
+}
+.table-wrap:has(> .detail-table) { max-width: 640px; }
 
-/* 見出しが左の列にある表（商品詳細の情報、確認画面など）。見出しは左揃えにする */
-.detail-table { max-width: 600px; }
-.detail-table th { width: 8em; text-align: left; }
+/* 小計・合計の行 */
+.subtotal-row td, .subtotal-row th { font-weight: 700; background: var(--color-surface-muted); color: var(--color-text); }
 
-/* 小計・合計の行（商品詳細の在庫、箱詳細の中身） */
-.subtotal-row td { font-weight: bold; background: #faf9f6; }
+/* 箱一覧の「箱なし」の行 */
+.loose-row td { background: var(--color-info-soft); }
 
-/* 箱一覧の「箱なし」の行。普通の箱と見分けられるよう、薄い青にする */
-.loose-row td { background: #eef5fb; }
-
-/* 停止中・廃止など、今は使っていないものの行（拠点一覧など）。
-   ボタンは押せるように、半透明にはせず、文字と背景の色だけを変える */
-.is-inactive td { color: #999; background: #f3f3f3; }
+/* 停止中・廃止など、今は使っていないものの行。ボタンは押せるように文字の色だけ変える */
+.is-inactive td { color: #9aa1a9; }
 
 /* 確認画面で、間違えやすい項目の行を目立たせる（商品登録の「対象」） */
 .emphasis-row th,
-.emphasis-row td {
-  background: #fff3cd;
-  font-weight: bold;
-}
-.emphasis-row th { border-left: 4px solid #e0a800; }
-.emphasis-note { font-size: 0.85rem; font-weight: normal; color: #8a6d00; }
+.emphasis-row td { background: var(--color-warning-soft); font-weight: 700; }
+.emphasis-row th { box-shadow: inset 4px 0 0 #e0a800; }
+.emphasis-note { font-size: 12px; font-weight: 400; color: var(--color-warning); }
 
 
 /* ---------------------------------------------------------------------
-   5. フォーム
+   6. ラベル（状態や種類を表す小さな札）
    --------------------------------------------------------------------- */
 
-label { display: block; margin-bottom: 4px; font-weight: bold; }
+.badge {
+  display: inline-block;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 22px;
+  white-space: nowrap;
+}
+.badge-neutral { background: #eef0f2;                   color: #4a5058; }
+.badge-primary { background: var(--color-primary-soft); color: var(--color-primary); }
+.badge-success { background: var(--color-success-soft); color: var(--color-success); }
+.badge-warning { background: var(--color-warning-soft); color: var(--color-warning); }
+.badge-danger  { background: var(--color-danger-soft);  color: var(--color-danger); }
+.badge-info    { background: var(--color-info-soft);    color: var(--color-info); }
+
+
+/* ---------------------------------------------------------------------
+   7. フォーム
+   --------------------------------------------------------------------- */
+
+label { display: block; margin-bottom: 4px; font-size: 13px; font-weight: 600; color: #3d434a; }
 
 input, select, textarea {
   width: 100%;
   max-width: 400px;
-  padding: 8px;
-  font-size: 1rem;
-  border: 1px solid #ccc;
-  border-radius: 4px;
+  min-height: 38px;
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--color-text);
+  background: #fff;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
 }
-textarea { max-width: 600px; }
+textarea { max-width: 640px; min-height: 80px; }
+input[type="checkbox"], input[type="radio"] {
+  width: auto;
+  min-height: 0;
+  accent-color: var(--color-primary);
+}
+input::placeholder, textarea::placeholder { color: #9aa1a9; }
+
+/* 選んでいる入力欄・ボタンに、メインの色の淡い輪を出す */
+input:focus, select:focus, textarea:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: var(--focus-ring);
+}
 
 /* 入力欄1つ分のまとまり（ラベル＋入力欄＋エラー） */
 .form-row { margin-bottom: 16px; }
 
-/* 入力欄の下に出す、項目ごとのエラー（field_error() が出力する） */
-.field-error { color: #9b1c1c; font-size: 0.9rem; margin: 4px 0 0; }
+/* チェックボックスと文字を横に並べたラベル */
+label:has(> input[type="checkbox"]),
+label:has(> input[type="radio"]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 400;
+  color: var(--color-text);
+}
 
-/* 一覧画面の検索フォーム。条件を横に並べ、入りきらなければ折り返す */
+/* 入力欄の下に出す、項目ごとのエラー（field_error() が出力する） */
+.field-error { margin: 4px 0 0; font-size: 13px; color: var(--color-danger); }
+.form-row:has(.field-error) input,
+.form-row:has(.field-error) select,
+.form-row:has(.field-error) textarea { border-color: #e8a39c; }
+
+/* 一覧画面の検索フォーム。白いカードにして、条件を横に並べる */
 .search-form {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 8px 16px;
+  gap: 12px 16px;
   margin-bottom: 16px;
-  padding: 16px;
-  background: #fff;
+  padding: 16px 20px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
 }
 .search-form .form-row { margin-bottom: 0; }
 .search-form input[type="text"],
-.search-form select,
-.search-form input[type="checkbox"] { width: auto; }
+.search-form select { width: auto; min-width: 140px; }
+.search-form input[type="text"] { min-width: 220px; }
 
 /* 入庫・出庫などの明細の1行。商品・保管場所・数量・削除ボタンを横に並べる */
 .line-row {
@@ -195,51 +373,98 @@ textarea { max-width: 600px; }
   align-items: center;
   gap: 8px;
   margin-bottom: 8px;
-  padding: 8px;
-  background: #fff;
+  padding: 10px 12px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
 }
-.line-row select { max-width: 320px; }
+.line-row select { max-width: 360px; }
 .line-row input[type="number"] { width: 6em; }
-/* 行のエラーは、入力欄の下に1行使って表示する */
 .line-row .field-error { flex-basis: 100%; margin: 0; }
 
-/* スマートフォン：入力欄とボタンを指で押しやすい大きさにする */
-@media (max-width: 600px) {
-  input, select, textarea, button, .button {
-    min-height: 44px;
-    font-size: 16px; /* 16px より小さいと、iPhone で入力時に画面が勝手に拡大される */
-  }
+/* フォーム全体を白いカードにしたいとき（入力画面） */
+.form-card {
+  padding: 20px;
+  margin-bottom: 16px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
 }
 
 
 /* ---------------------------------------------------------------------
-   6. ボタン
+   8. ボタン
    --------------------------------------------------------------------- */
 
-/* 基本のボタン。<button> と、ボタンのように見せたいリンク（class="button"）の両方に使う */
+/* 主のボタン（押してほしい操作）。<button> と、ボタンのように見せたいリンク（class="button"）の両方に使う */
 button, .button {
-  display: inline-block;
-  padding: 8px 18px;
-  font-size: 1rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 16px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
   color: #fff;
-  background: #7a2e3a;
-  border: none;
-  border-radius: 4px;
+  background: var(--color-primary);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-sm);
   cursor: pointer;
   text-decoration: none;
+  white-space: nowrap;
 }
+button:hover, .button:hover { background: var(--color-primary-hover); border-color: var(--color-primary-hover); text-decoration: none; }
+button:focus-visible, .button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 
-/* 2番目に大事なボタン（キャンセル、入力に戻る、編集する など） */
-.button-secondary { background: #888; }
+/* 副のボタン（キャンセル、入力に戻る、行を追加、編集する など）。白に枠 */
+.button-secondary {
+  color: var(--color-text);
+  background: #fff;
+  border-color: var(--color-border-strong);
+}
+.button-secondary:hover { color: var(--color-text); background: var(--color-surface-muted); border-color: #b9c0c8; }
+
+/* 取り返しのつかない操作（削除、取消、廃番、停止）。白に赤い文字 */
+.button-danger {
+  color: var(--color-danger);
+  background: #fff;
+  border-color: #f1b8b3;
+}
+.button-danger:hover { color: #fff; background: var(--color-danger); border-color: var(--color-danger); }
+
+/* 小さいボタン（表の中など） */
+.button-sm { min-height: 30px; padding: 0 10px; font-size: 13px; }
 
 /* リンクのように見せるボタン（ヘッダーのログアウト） */
 .button-link {
+  min-height: 0;
   padding: 0;
-  color: inherit;
+  font-weight: 400;
+  font-size: inherit;
+  color: var(--color-text-muted);
   background: none;
-  text-decoration: underline;
+  border: none;
 }
+.button-link:hover { color: var(--color-text); background: none; text-decoration: underline; }
 
 /* ボタンを横に並べる。フォームの中のボタンも、同じ行に並ぶようにする */
-.button-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.button-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 16px 0; }
 .button-row form { margin: 0; }
+
+
+/* ---------------------------------------------------------------------
+   9. スマートフォン
+   --------------------------------------------------------------------- */
+@media (max-width: 600px) {
+  .container { padding: 16px; }
+  .site-header { padding: 8px 16px; }
+  /* 入力欄とボタンを指で押しやすい大きさにする。
+     16px より小さいと、iPhone で入力時に画面が勝手に拡大される */
+  input, select, textarea, button, .button { min-height: 44px; font-size: 16px; }
+  .search-form input[type="text"], .search-form select { width: 100%; min-width: 0; }
+  .search-form .form-row { flex: 1 1 100%; }
+}
