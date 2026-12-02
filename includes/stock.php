@@ -308,3 +308,56 @@ function transfer_summaries(PDO $pdo, array $ids): array
 
     return $summaries;
 }
+
+/**
+ * 操作の種類と出来事（done / received / cancelled）から、表示する名前を返す
+ * 履歴一覧・ダッシュボードで使う
+ */
+function event_name(string $type, string $event): string
+{
+    $kind = $type === 'box_transfer' ? '（箱ごと）' : '（商品）';
+    if ($event === 'received') {
+        return '受取' . $kind;
+    }
+    if ($event === 'cancelled') {
+        return '取消' . $kind;
+    }
+    return [
+        'stock_in'      => '入庫',
+        'stock_out'     => '出庫',
+        'adjustment'    => '在庫調整',
+        'relocation'    => '保管場所変更',
+        'item_transfer' => '発送（商品）',
+        'box_transfer'  => '発送（箱ごと）',
+    ][$type] ?? $type;
+}
+
+/**
+ * 出来事のラベルの色（style.css の badge-○○）
+ * 増える操作は緑、減る操作は赤、移動は青、直す操作は黄
+ */
+function event_badge_class(string $type, string $event): string
+{
+    if ($event === 'received') {
+        return 'badge-success';
+    }
+    if ($event === 'cancelled') {
+        return 'badge-neutral';
+    }
+    return [
+        'stock_in'      => 'badge-success',
+        'stock_out'     => 'badge-danger',
+        'adjustment'    => 'badge-warning',
+        'relocation'    => 'badge-neutral',
+        'item_transfer' => 'badge-info',
+        'box_transfer'  => 'badge-info',
+    ][$type] ?? 'badge-neutral';
+}
+
+/**
+ * 拠点間の移動（商品移動・箱ごと移動）か
+ */
+function is_transfer(string $type): bool
+{
+    return in_array($type, ['item_transfer', 'box_transfer'], true);
+}

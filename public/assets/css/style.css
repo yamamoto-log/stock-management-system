@@ -87,9 +87,11 @@ h2 { font-size: 16px; margin: 24px 0 10px; }
   grid-template-columns: 240px minmax(0, 1fr);
   grid-template-rows: 56px 1fr;
   min-height: 100vh;
+  /* 中身が長い画面でも、左のメニューの白い帯を下まで伸ばす */
+  background: linear-gradient(to right, var(--color-surface) 239px, var(--color-border) 239px 240px, transparent 240px);
 }
 /* ログイン画面など、メニューのない画面 */
-.app-guest { grid-template-columns: minmax(0, 1fr); }
+.app-guest { grid-template-columns: minmax(0, 1fr); background: none; }
 
 /* アイコン（icon() が出力する）。文字と同じ色になる */
 .icon {
@@ -216,7 +218,7 @@ h2 { font-size: 16px; margin: 24px 0 10px; }
 
 /* 幅が狭いとき：左のメニューを隠し、ボタンで横から出す */
 @media (max-width: 900px) {
-  .app { grid-template-columns: minmax(0, 1fr); }
+  .app { grid-template-columns: minmax(0, 1fr); background: none; }
   .app-topbar { padding: 0 12px; }
   .nav-toggle { display: inline-flex; }
   .user-location, .user-info .badge, .user-icon, .user-info .button-link span { display: none; }
@@ -255,6 +257,7 @@ h2 { font-size: 16px; margin: 24px 0 10px; }
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
+  overflow: hidden;   /* 中の表の角が、カードの角丸からはみ出さないようにする */
 }
 .card + .card { margin-top: 16px; }
 .card-body { padding: 16px 20px; }
@@ -338,7 +341,7 @@ h2 { font-size: 16px; margin: 24px 0 10px; }
   box-shadow: var(--shadow);
 }
 /* カードの中に表を入れたときは、枠を二重にしない */
-.card .table-wrap { margin: 0; border: none; border-radius: 0; box-shadow: none; }
+.card .table-wrap { margin: 0; border: none; border-radius: 0; box-shadow: none; background: transparent; }
 
 table { width: 100%; border-collapse: collapse; font-size: 14px; background: transparent; }
 th, td { padding: 11px 12px; border-bottom: 1px solid #eef0f2; text-align: left; vertical-align: middle; }
@@ -571,4 +574,88 @@ button:focus-visible, .button:focus-visible { outline: none; box-shadow: var(--f
   input, select, textarea, button, .button { min-height: 44px; font-size: 16px; }
   .search-form input[type="text"], .search-form select { width: 100%; min-width: 0; }
   .search-form .form-row { flex: 1 1 100%; }
+  /* 表のセルは折り返さず、表だけを横にスクロールさせる（縦に細長くならないように） */
+  .table-wrap td { white-space: nowrap; }
+}
+
+
+/* ---------------------------------------------------------------------
+   10. ダッシュボード（public/dashboard.php）
+   --------------------------------------------------------------------- */
+
+/* 商品コード・移動番号など、記号の文字（少し太く、等幅に近い書体） */
+.code { font-family: "Roboto Mono", "Consolas", "Noto Sans Mono", monospace; font-size: 13px; font-weight: 600; }
+
+/* カードの中の「ありません」などの文 */
+.empty { margin: 0; padding: 20px; color: var(--color-text-muted); font-size: 14px; }
+
+/* カードの途中の、2つ目の見出し */
+.card-head-sub { border-top: 1px solid var(--color-border); }
+
+/* カードの下の補足の帯 */
+.card-foot { padding: 10px 20px; border-top: 1px solid var(--color-border); font-size: 13px; color: var(--color-text-muted); }
+
+/* 並べ方：数字のカードは4列、その下は 2:1 と 1:1 */
+.stat-grid      { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
+.dash-grid-main { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; margin-bottom: 16px; align-items: start; }
+.dash-grid-2    { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; align-items: start; }
+.stat-grid .card + .card, .dash-grid-main .card + .card, .dash-grid-2 .card + .card { margin-top: 0; }
+
+/* 数字のカード */
+.stat { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 16px 20px; color: var(--color-text); }
+a.stat-link:hover { text-decoration: none; border-color: #d9a6be; }
+.stat-label { font-size: 13px; font-weight: 600; color: var(--color-text-muted); }
+.stat-value { margin-top: 6px; font-size: 28px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.stat-value small { margin-left: 4px; font-size: 13px; font-weight: 600; color: var(--color-text-muted); }
+.stat-note { margin-top: 4px; font-size: 12px; color: var(--color-text-muted); }
+.stat-icon { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: 10px; }
+.stat-icon .icon { width: 22px; height: 22px; }
+.tone-primary { background: var(--color-primary-soft); color: var(--color-primary); }
+.tone-warning { background: var(--color-warning-soft); color: #b7791f; }
+.tone-info    { background: var(--color-info-soft);    color: var(--color-info); }
+.tone-success { background: var(--color-success-soft); color: var(--color-success); }
+
+/* 受取待ち・未受取の表：2つの表の列の幅をそろえる */
+.dash-transfer-table { table-layout: fixed; }
+.dash-transfer-table th:nth-child(1) { width: 12%; }
+.dash-transfer-table th:nth-child(2) { width: 14%; }
+.dash-transfer-table th:nth-child(3) { width: 16%; }
+.dash-transfer-table th:nth-child(4) { width: 16%; }
+.dash-transfer-table th:nth-child(6) { width: 18%; }
+
+/* よく使う操作 */
+.quick-actions { display: grid; gap: 8px; padding: 12px; }
+.quick-action {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  color: var(--color-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+.quick-action:hover { background: var(--color-surface-muted); border-color: var(--color-border-strong); text-decoration: none; }
+.quick-action .icon { color: var(--color-primary); }
+.quick-action .desc { margin-left: auto; font-size: 12px; font-weight: 400; color: var(--color-text-muted); }
+
+/* 横棒グラフ */
+.bars { padding: 8px 20px 14px; }
+.bar-row { display: grid; grid-template-columns: 88px minmax(0, 1fr) 48px; gap: 12px; align-items: center; padding: 7px 0; font-size: 14px; }
+.bar-track { height: 10px; overflow: hidden; border-radius: 999px; background: #eef0f2; }
+.bar-fill { height: 100%; border-radius: 999px; background: var(--color-primary); }
+.bar-fill.is-transit { background: #c99a3a; }
+.bar-row .num { text-align: right; font-weight: 700; }
+
+/* 幅が狭いときは、縦に1列に並べる */
+@media (max-width: 1100px) {
+  .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dash-grid-main, .dash-grid-2 { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .stat { padding: 12px 14px; }
+  .stat-icon { display: none; }
+  .stat-value { font-size: 24px; }
+  .dash-transfer-table { table-layout: auto; }
 }

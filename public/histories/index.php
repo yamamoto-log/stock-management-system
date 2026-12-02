@@ -85,29 +85,6 @@ $summaries = transfer_summaries($pdo, array_column($events, 'operation_id'));
 // ---------------------------------------------------------------
 // 3. 表示用の小さな関数
 // ---------------------------------------------------------------
-function event_name(string $type, string $event): string
-{
-    $kind = $type === 'box_transfer' ? '（箱ごと）' : '（商品）';
-    if ($event === 'received') {
-        return '受取' . $kind;
-    }
-    if ($event === 'cancelled') {
-        return '取消' . $kind;
-    }
-    return [
-        'stock_in'      => '入庫',
-        'stock_out'     => '出庫',
-        'adjustment'    => '在庫調整',
-        'relocation'    => '保管場所変更',
-        'item_transfer' => '発送（商品）',
-        'box_transfer'  => '発送（箱ごと）',
-    ][$type] ?? $type;
-}
-
-function is_transfer(string $type): bool
-{
-    return in_array($type, ['item_transfer', 'box_transfer'], true);
-}
 
 /** ページのリンク（拠点の条件を引き継ぐ） */
 function page_url(?int $locationId, int $page): string
@@ -180,7 +157,10 @@ require __DIR__ . '/../../includes/layout/header.php';
                 ?>
                 <tr class="<?= $e['event'] === 'cancelled' ? 'is-inactive' : '' ?>">
                     <td><?= h(date('Y/m/d H:i', strtotime($e['event_at']))) ?></td>
-                    <td><a href="<?= h($url) ?>"><?= h(event_name($e['type'], $e['event'])) ?> #<?= h((string)$opId) ?></a></td>
+                    <td>
+                        <span class="badge <?= h(event_badge_class($e['type'], $e['event'])) ?>"><?= h(event_name($e['type'], $e['event'])) ?></span>
+                        <a class="code" href="<?= h($url) ?>">#<?= h((string)$opId) ?></a>
+                    </td>
                     <td><?= h($e['actor_name']) ?></td>
                     <td><?= h($place) ?></td>
                     <td><a href="<?= h($url) ?>"><?= h($summaries[$opId] ?? '') ?></a></td>
