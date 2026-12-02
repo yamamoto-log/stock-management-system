@@ -148,3 +148,12 @@ function null_if_empty(string $value): ?string
 {
     return $value === '' ? null : $value;
 }
+
+/**
+ * アイコンを出力する（形は includes/layout/icons.php で定義）
+ * 例：<?= icon('box') ?>
+ */
+function icon(string $name): string
+{
+    return '<svg class="icon" aria-hidden="true"><use href="#i-' . h($name) . '"></use></svg>';
+}
