@@ -100,14 +100,22 @@ $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
 $products = $stmt->fetchAll();
 
-$pageTitle = '商品一覧';
+// ---------------------------------------------------------------
+// 3. タイトルの行（★ 段階4：説明の1行と、主な操作のボタン）
+// ---------------------------------------------------------------
+$pageTitle    = '商品一覧';
+$pageSubtitle = '商品ごとの在庫数と、どの拠点にあるかを確認できます。';
+$pageActions  = [];
+if ($user['role'] === 'admin') {
+    $pageActions[] = ['href' => '/products/edit.php', 'label' => '商品を登録', 'icon' => 'plus'];
+}
 require __DIR__ . '/../../includes/layout/header.php';
 ?>
 
 <form method="get" class="search-form">
     <div class="form-row">
         <label for="name">商品名</label>
-        <input type="text" id="name" name="name" value="<?= h($name) ?>">
+        <input type="text" id="name" name="name" value="<?= h($name) ?>" placeholder="例：訪問着">
     </div>
     <div class="form-row">
         <label for="category_id">カテゴリ</label>
@@ -151,64 +159,82 @@ require __DIR__ . '/../../includes/layout/header.php';
             <?php endforeach; ?>
         </select>
     </div>
-    <div class="form-row">
+    <!-- ★ ボタンを1つのまとまりにして、検索の条件の横に並べる -->
+    <div class="search-actions">
+        <button type="submit"><?= icon('search') ?>検索</button>
+        <a href="/products/" class="button button-secondary">条件をクリア</a>
+    </div>
+    <!-- ★ チェックボックスは、条件の下の行に置く -->
+    <div class="search-options">
         <label>
             <input type="checkbox" name="show_inactive" value="1" <?= $showInactive ? 'checked' : '' ?>>
             廃番も表示する
         </label>
     </div>
-    <button type="submit">検索</button>
-    <a href="/products/" class="button button-secondary">条件をクリア</a>
-    <?php if ($user['role'] === 'admin'): ?>
-        <a href="/products/edit.php" class="button">商品を登録する</a>
-    <?php endif; ?>
 </form>
 
-<p><?= count($products) ?> 件</p>
+<!-- ★ 件数と補足を、表の上の帯にまとめたカード -->
+<div class="card">
+    <div class="card-head">
+        <span><strong><?= h((string)count($products)) ?></strong> 件</span>
+        <span class="note">在庫数は各拠点にある数です。輸送中の商品は「輸送中」の列に表示します。</span>
+    </div>
 
-<div class="table-wrap">
-    <table>
-        <tr>
-            <th>商品コード</th>
-            <th>商品名</th>
-            <th>サイズ</th>
-            <th>カテゴリ</th>
-            <th>対象</th>
-            <th>季節</th>
-            <th>色</th>
-            <th>柄</th>
-            <?php if ($locationId > 0): ?>
-                <th>在庫数<br>（<?= h($selectedLocationName) ?>）</th>
-            <?php endif; ?>
-            <th>在庫数<br>（全拠点）</th>
-            <th>輸送中</th>
-            <th>状態</th>
-        </tr>
-        <?php foreach ($products as $product): ?>
-            <tr>
-                <td>
-                    <a href="/products/show.php?id=<?= h((string)$product['id']) ?>">
-                        <?= h(product_code((int)$product['id'])) ?>
-                    </a>
-                </td>
-                <td><?= h($product['name']) ?></td>
-                <td><?= h($product['size']) ?></td>
-                <td><?= h($product['category_name']) ?></td>
-                <td><?= h(label('target', $product['target'])) ?></td>
-                <td><?= h(label('season', $product['season'])) ?></td>
-                <td><?= h($product['color']) ?></td>
-                <td><?= h($product['pattern']) ?></td>
-                <?php if ($locationId > 0): ?>
-                    <td class="num"><?= h((string)$product['location_qty']) ?></td>
-                <?php endif; ?>
-                <td class="num"><?= h((string)$product['total_qty']) ?></td>
-                <td class="num"><?= (int)$product['transit_qty'] > 0 ? h((string)$product['transit_qty']) : '' ?></td>
-                <td><?= $product['status'] === 'inactive' ? '廃番' : '' ?></td>
-            </tr>
-        <?php endforeach; ?>
-    </table>
+    <?php if (empty($products)): ?>
+        <p class="empty">条件に合う商品はありません。</p>
+    <?php else: ?>
+        <div class="table-wrap">
+            <table>
+                <tr>
+                    <th>商品コード</th>
+                    <th>商品名</th>
+                    <th>サイズ</th>
+                    <th>カテゴリ</th>
+                    <th>対象</th>
+                    <th>季節</th>
+                    <th>色</th>
+                    <th>柄</th>
+                    <?php if ($locationId > 0): ?>
+                        <th class="num">在庫数<br>（<?= h($selectedLocationName) ?>）</th>
+                    <?php endif; ?>
+                    <th class="num">在庫数<br>（全拠点）</th>
+                    <th class="num">輸送中</th>
+                    <th>状態</th>
+                </tr>
+                <?php foreach ($products as $product): ?>
+                    <?php $isInactive = $product['status'] === 'inactive'; ?>
+                    <tr class="<?= $isInactive ? 'is-inactive' : '' ?>">
+                        <td>
+                            <a class="code" href="/products/show.php?id=<?= h((string)$product['id']) ?>">
+                                <?= h(product_code((int)$product['id'])) ?>
+                            </a>
+                        </td>
+                        <td><?= h($product['name']) ?></td>
+                        <td><?= h($product['size']) ?></td>
+                        <td><?= h($product['category_name']) ?></td>
+                        <td><?= h(label('target', $product['target'])) ?></td>
+                        <td><?= h(label('season', $product['season'])) ?></td>
+                        <td><?= h($product['color']) ?></td>
+                        <td><?= h($product['pattern']) ?></td>
+                        <?php if ($locationId > 0): ?>
+                            <td class="num qty"><?= h((string)$product['location_qty']) ?></td>
+                        <?php endif; ?>
+                        <td class="num qty"><?= h((string)$product['total_qty']) ?></td>
+                        <td class="num">
+                            <?php if ((int)$product['transit_qty'] > 0): ?>
+                                <span class="badge badge-warning"><?= h((string)$product['transit_qty']) ?></span>
+                            <?php endif; ?>
+                        </td>
+                        <td>
+                            <?php if ($isInactive): ?>
+                                <span class="badge badge-neutral">廃番</span>
+                            <?php endif; ?>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+            </table>
+        </div>
+    <?php endif; ?>
 </div>
-
-<p class="note">※ 在庫数は、各拠点にある数です。輸送中の商品は「輸送中」の列に表示します。</p>
 
 <?php require __DIR__ . '/../../includes/layout/footer.php'; ?>

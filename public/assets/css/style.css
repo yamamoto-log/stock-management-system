@@ -72,6 +72,9 @@ h2 { font-size: 16px; margin: 24px 0 10px; }
 /* 数字は、桁の幅をそろえる（表で縦に並べたときに見比べやすい） */
 .num, td.num, th.num { font-variant-numeric: tabular-nums; }
 
+/* 表の中の在庫数など、目立たせたい数 */
+.qty { font-weight: 700; }
+
 /* 補足の文字 */
 .note, .muted { color: var(--color-text-muted); }
 .note { font-size: 13px; }
@@ -474,6 +477,9 @@ label:has(> input[type="radio"]) {
 .search-form input[type="text"],
 .search-form select { width: auto; min-width: 140px; }
 .search-form input[type="text"] { min-width: 220px; }
+/* 検索・クリアのボタンのまとまり、チェックボックスの行 */
+.search-actions { display: flex; gap: 8px; }
+.search-options { flex-basis: 100%; }
 
 /* 入庫・出庫などの明細の1行。商品・保管場所・数量・削除ボタンを横に並べる */
 .line-row {
@@ -544,6 +550,9 @@ button:focus-visible, .button:focus-visible { outline: none; box-shadow: var(--f
   border-color: #f1b8b3;
 }
 .button-danger:hover { color: #fff; background: var(--color-danger); border-color: var(--color-danger); }
+
+/* 横幅いっぱいのボタン（ログイン画面など） */
+.button-block { width: 100%; }
 
 /* 小さいボタン（表の中など） */
 .button-sm { min-height: 30px; padding: 0 10px; font-size: 13px; }
@@ -658,4 +667,32 @@ a.stat-link:hover { text-decoration: none; border-color: #d9a6be; }
   .stat-icon { display: none; }
   .stat-value { font-size: 24px; }
   .dash-transfer-table { table-layout: auto; }
+}
+
+
+/* ---------------------------------------------------------------------
+   11. ログイン画面（public/login.php）
+   --------------------------------------------------------------------- */
+
+/* メニューのない画面は、中身を中央に寄せる */
+.app-guest .container { max-width: 440px; margin: 0 auto; padding-top: 8vh; }
+.app-guest .site-footer { text-align: center; }
+
+.auth-card { padding: 32px 28px 28px; }
+.auth-card h1 { margin: 0; font-size: 20px; }
+.auth-card .sub { margin: 4px 0 20px; font-size: 13px; color: var(--color-text-muted); }
+.auth-card input { max-width: none; }
+.auth-card .button-block { margin-top: 4px; min-height: 42px; }
+/* カードの上のアプリの印 */
+.auth-mark {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 16px;
+  border-radius: 12px;
+  background: var(--color-primary);
+  color: #fff;
+  font-size: 20px;
+  font-weight: 700;
 }

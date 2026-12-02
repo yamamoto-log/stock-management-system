@@ -5,6 +5,7 @@
 // 画面のファイルで、次の2つも決めておける（なくてもよい）
 //   $pageSubtitle：タイトルの下に出す説明の1行
 //   $pageActions ：タイトルの右に出すボタン。[['href' => URL, 'label' => 文字, 'icon' => アイコン名, 'class' => 'button-secondary'], …]
+//   $hidePageHeader：true にすると、タイトルの行を出さない（ログイン画面など、画面の中で自分で見出しを出すとき）
 $user = current_user();
 
 // 所属拠点の名前（右上に「奈良店 ・ 奈良店スタッフ」のように出す）
@@ -61,24 +62,26 @@ if ($user !== null) {
 
         <main class="app-main">
             <div class="container">
-                <div class="page-header">
-                    <div>
-                        <h1><?= h($pageTitle ?? '') ?></h1>
-                        <?php if (!empty($pageSubtitle)): ?>
-                            <p class="sub"><?= h($pageSubtitle) ?></p>
+                <?php if (empty($hidePageHeader)): ?>
+                    <div class="page-header">
+                        <div>
+                            <h1><?= h($pageTitle ?? '') ?></h1>
+                            <?php if (!empty($pageSubtitle)): ?>
+                                <p class="sub"><?= h($pageSubtitle) ?></p>
+                            <?php endif; ?>
+                        </div>
+                        <?php if (!empty($pageActions)): ?>
+                            <div class="page-actions">
+                                <?php foreach ($pageActions as $pageAction): ?>
+                                    <a href="<?= h($pageAction['href']) ?>" class="button <?= h($pageAction['class'] ?? '') ?>">
+                                        <?php if (!empty($pageAction['icon'])): ?><?= icon($pageAction['icon']) ?><?php endif; ?>
+                                        <?= h($pageAction['label']) ?>
+                                    </a>
+                                <?php endforeach; ?>
+                            </div>
                         <?php endif; ?>
                     </div>
-                    <?php if (!empty($pageActions)): ?>
-                        <div class="page-actions">
-                            <?php foreach ($pageActions as $pageAction): ?>
-                                <a href="<?= h($pageAction['href']) ?>" class="button <?= h($pageAction['class'] ?? '') ?>">
-                                    <?php if (!empty($pageAction['icon'])): ?><?= icon($pageAction['icon']) ?><?php endif; ?>
-                                    <?= h($pageAction['label']) ?>
-                                </a>
-                            <?php endforeach; ?>
-                        </div>
-                    <?php endif; ?>
-                </div>
+                <?php endif; ?>
 
                 <?php foreach (get_flash() as $flash): ?>
                     <p class="flash flash-<?= h($flash['type']) ?>"><?= h($flash['message']) ?></p>
