@@ -132,7 +132,7 @@ require __DIR__ . '/../../includes/layout/header.php';
     <?php if (empty($transfers)): ?>
         <p class="empty">条件に合う移動はありません。</p>
     <?php else: ?>
-        <div class="table-wrap">
+        <div class="table-wrap table-scroll">
             <table>
                 <tr>
                     <th>移動</th>

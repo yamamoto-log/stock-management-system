@@ -204,7 +204,7 @@ require __DIR__ . '/../../includes/layout/header.php';
     <?php if (empty($boxes)): ?>
         <p class="empty">条件に合う箱はありません。</p>
     <?php else: ?>
-        <div class="table-wrap">
+        <div class="table-wrap table-scroll">
             <table>
                 <tr>
                     <th>箱</th>

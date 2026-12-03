@@ -183,7 +183,7 @@ require __DIR__ . '/../../includes/layout/header.php';
     <?php if (empty($products)): ?>
         <p class="empty">条件に合う商品はありません。</p>
     <?php else: ?>
-        <div class="table-wrap">
+        <div class="table-wrap table-scroll">
             <table>
                 <tr>
                     <th>商品コード</th>

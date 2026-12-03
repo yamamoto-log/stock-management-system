@@ -95,7 +95,8 @@ function page_url(?int $locationId, int $page): string
     ]);
 }
 
-$pageTitle = '履歴';
+$pageTitle    = '履歴';
+$pageSubtitle = '入庫・出庫・移動などの操作を、新しい順に確認できます。番号を開くと、操作の詳しい内容が分かります。';
 require __DIR__ . '/../../includes/layout/header.php';
 ?>
 
@@ -109,78 +110,85 @@ require __DIR__ . '/../../includes/layout/header.php';
             <?php endforeach; ?>
         </select>
     </div>
-    <button type="submit">検索</button>
+
+    <div class="search-actions">
+        <button type="submit"><?= icon('search') ?>検索</button>
+    </div>
 </form>
 
-<p>
-    <?= h((string)$total) ?> 件
-    <?php if ($total > 0): ?>
-        （<?= h((string)($offset + 1)) ?>〜<?= h((string)min($offset + $perPage, $total)) ?> 件目を表示）
-    <?php endif; ?>
-</p>
-
-<?php if (empty($events)): ?>
-    <p>該当する履歴はありません。</p>
-<?php else: ?>
-    <div class="table-wrap">
-        <table>
-            <tr>
-                <th>日時</th>
-                <th>操作</th>
-                <th>操作者</th>
-                <th>拠点</th>
-                <th>内容</th>
-                <th>理由・備考</th>
-            </tr>
-            <?php foreach ($events as $e): ?>
-                <?php
-                $opId = (int)$e['operation_id'];
-                $url  = is_transfer($e['type']) ? '/transfers/show.php?id=' . $opId : '/histories/show.php?id=' . $opId;
-
-                // 移動は「送り元 → 送り先」、それ以外は拠点名
-                $place = is_transfer($e['type'])
-                    ? $e['from_name'] . ' → ' . $e['to_name']
-                    : ($e['from_name'] ?? $e['to_name'] ?? '');
-
-                // 理由・備考は、発送などの元の操作の行にだけ出す（受取・取消の行では繰り返さない）
-                $memo = '';
-                if ($e['event'] === 'done') {
-                    $parts = [];
-                    if ($e['reason'] !== null) {
-                        $parts[] = label('reason', $e['reason']);
-                    }
-                    if ($e['note'] !== null && $e['note'] !== '') {
-                        $parts[] = mb_strimwidth($e['note'], 0, 40, '…');
-                    }
-                    $memo = implode('：', $parts);
-                }
-                ?>
-                <tr class="<?= $e['event'] === 'cancelled' ? 'is-inactive' : '' ?>">
-                    <td><?= h(date('Y/m/d H:i', strtotime($e['event_at']))) ?></td>
-                    <td>
-                        <span class="badge <?= h(event_badge_class($e['type'], $e['event'])) ?>"><?= h(event_name($e['type'], $e['event'])) ?></span>
-                        <a class="code" href="<?= h($url) ?>">#<?= h((string)$opId) ?></a>
-                    </td>
-                    <td><?= h($e['actor_name']) ?></td>
-                    <td><?= h($place) ?></td>
-                    <td><a href="<?= h($url) ?>"><?= h($summaries[$opId] ?? '') ?></a></td>
-                    <td><?= h($memo) ?></td>
-                </tr>
-            <?php endforeach; ?>
-        </table>
+<div class="card">
+    <div class="card-head">
+        <span>
+            <strong><?= h((string)$total) ?></strong> 件
+            <?php if ($total > $perPage): ?>
+                <span class="note">（<?= h((string)($offset + 1)) ?>〜<?= h((string)min($offset + $perPage, $total)) ?> 件目を表示）</span>
+            <?php endif; ?>
+        </span>
     </div>
 
-    <?php if ($totalPages > 1): ?>
-        <p class="button-row">
-            <?php if ($page > 1): ?>
-                <a href="<?= h(page_url($locationId, $page - 1)) ?>" class="button button-secondary">← 前へ</a>
-            <?php endif; ?>
-            <span><?= h((string)$page) ?> / <?= h((string)$totalPages) ?> ページ</span>
-            <?php if ($page < $totalPages): ?>
-                <a href="<?= h(page_url($locationId, $page + 1)) ?>" class="button button-secondary">次へ →</a>
-            <?php endif; ?>
-        </p>
+    <?php if (empty($events)): ?>
+        <p class="empty">条件に合う履歴はありません。</p>
+    <?php else: ?>
+        <div class="table-wrap table-scroll">
+            <table>
+                <tr>
+                    <th>日時</th>
+                    <th>操作</th>
+                    <th>操作者</th>
+                    <th>拠点</th>
+                    <th>内容</th>
+                    <th>理由・備考</th>
+                </tr>
+                <?php foreach ($events as $e): ?>
+                    <?php
+                    $opId = (int)$e['operation_id'];
+                    $url  = is_transfer($e['type']) ? '/transfers/show.php?id=' . $opId : '/histories/show.php?id=' . $opId;
+
+                    // 移動は「送り元 → 送り先」、それ以外は拠点名
+                    $place = is_transfer($e['type'])
+                        ? $e['from_name'] . ' → ' . $e['to_name']
+                        : ($e['from_name'] ?? $e['to_name'] ?? '');
+
+                    // 理由・備考は、発送などの元の操作の行にだけ出す（受取・取消の行では繰り返さない）
+                    $memo = '';
+                    if ($e['event'] === 'done') {
+                        $parts = [];
+                        if ($e['reason'] !== null) {
+                            $parts[] = label('reason', $e['reason']);
+                        }
+                        if ($e['note'] !== null && $e['note'] !== '') {
+                            $parts[] = mb_strimwidth($e['note'], 0, 40, '…');
+                        }
+                        $memo = implode('：', $parts);
+                    }
+                    ?>
+                    <tr class="<?= $e['event'] === 'cancelled' ? 'is-inactive' : '' ?>">
+                        <td class="nowrap"><?= h(date('Y/m/d H:i', strtotime($e['event_at']))) ?></td>
+                        <td class="nowrap">
+                            <span class="badge <?= h(event_badge_class($e['type'], $e['event'])) ?>"><?= h(event_name($e['type'], $e['event'])) ?></span>
+                            <a class="code" href="<?= h($url) ?>">#<?= h((string)$opId) ?></a>
+                        </td>
+                        <td class="nowrap"><?= h($e['actor_name']) ?></td>
+                        <td class="nowrap"><?= h($place) ?></td>
+                        <td class="nowrap"><a href="<?= h($url) ?>"><?= h($summaries[$opId] ?? '') ?></a></td>
+                        <td><?= $memo === '' ? '<span class="muted">—</span>' : h($memo) ?></td>
+                    </tr>
+                <?php endforeach; ?>
+            </table>
+        </div>
+
+        <?php if ($totalPages > 1): ?>
+            <div class="card-foot pager">
+                <?php if ($page > 1): ?>
+                    <a href="<?= h(page_url($locationId, $page - 1)) ?>" class="button button-secondary button-sm">← 前へ</a>
+                <?php endif; ?>
+                <span><?= h((string)$page) ?> / <?= h((string)$totalPages) ?> ページ</span>
+                <?php if ($page < $totalPages): ?>
+                    <a href="<?= h(page_url($locationId, $page + 1)) ?>" class="button button-secondary button-sm">次へ →</a>
+                <?php endif; ?>
+            </div>
+        <?php endif; ?>
     <?php endif; ?>
-<?php endif; ?>
+</div>
 
 <?php require __DIR__ . '/../../includes/layout/footer.php'; ?>

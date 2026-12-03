@@ -274,6 +274,8 @@ h2 { font-size: 16px; margin: 24px 0 10px; }
   padding: 14px 20px;
   border-bottom: 1px solid var(--color-border);
 }
+/* 件数は押しつぶさず、1行で出す（右の補足が長くても折り返さない） */
+.card-head > span:first-child { flex-shrink: 0; white-space: nowrap; }
 .card-head h2 { margin: 0; font-size: 15px; }
 .card-head a { font-size: 13px; }
 
@@ -701,3 +703,18 @@ a.stat-link:hover { text-decoration: none; border-color: #d9a6be; }
 
 /* 折り返さない（短い文字が1文字ずつ縦に並ぶのを防ぐ） */
 .nowrap { white-space: nowrap; }
+
+/* ページ送り（前へ・1 / 3 ページ・次へ） */
+.pager { display: flex; align-items: center; justify-content: center; gap: 12px; }
+
+/* 長い表：表の高さに上限を付けて、表の中でスクロールする。見出しの行は上に固定 */
+.table-scroll { max-height: 70vh; overflow: auto; }
+.table-scroll th { position: sticky; top: 0; z-index: 1; }
+
+/* スマホでは高さの上限をなくす（指でどこでも横に動かせるので、二重のスクロールにしない） */
+@media (max-width: 600px) {
+  .table-scroll { max-height: none; }
+}
+
+/* 表の中のボタンの並び：上下の余白をなくし、折り返さない */
+td .button-row { margin: 0; flex-wrap: nowrap; }
