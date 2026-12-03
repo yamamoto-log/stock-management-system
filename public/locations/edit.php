@@ -123,61 +123,81 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 $pageTitle = $isEdit ? '拠点編集' : '拠点登録';
+if ($showConfirm) {
+    $pageSubtitle = 'まだ' . ($isEdit ? '更新' : '登録') . 'されていません。内容を確かめて「' . ($isEdit ? '更新する' : '登録する') . '」を押してください。';
+} elseif ($isEdit) {
+    $pageSubtitle = '「' . $location['name'] . '」の内容を変えます。';
+} else {
+    $pageSubtitle = '店舗や倉庫など、新しい拠点を登録します。';
+}
 require __DIR__ . '/../../includes/layout/header.php';
 ?>
 
 <?php if ($showConfirm): ?>
     <!-- ========== 確認画面 ========== -->
-    <p>次の内容で<?= $isEdit ? '更新' : '登録' ?>します。よろしいですか？</p>
-
-    <div class="table-wrap">
-        <table class="detail-table">
-            <tr>
-                <th>拠点名</th>
-                <td><?= h($input['name']) ?></td>
-            </tr>
-            <tr>
-                <th>備考</th>
-                <td><?= nl2br(h($input['note'])) ?></td>
-            </tr>
-        </table>
+    <div class="card">
+        <div class="card-head">
+            <h2><?= $isEdit ? '更新する内容' : '登録する内容' ?></h2>
+        </div>
+        <div class="table-wrap">
+            <table class="detail-table">
+                <tr>
+                    <th>拠点名</th>
+                    <td><strong><?= h($input['name']) ?></strong></td>
+                </tr>
+                <tr>
+                    <th>備考</th>
+                    <td><?= $input['note'] === '' ? '<span class="muted">—</span>' : nl2br(h($input['note'])) ?></td>
+                </tr>
+            </table>
+        </div>
+        <?php if (!$isEdit): ?>
+            <div class="card-foot">
+                登録すると、この拠点の「箱なし」（店頭など、箱に入っていない商品の置き場所）が自動で作られます。
+            </div>
+        <?php endif; ?>
     </div>
-
-    <?php if (!$isEdit): ?>
-        <p class="note">※ 登録すると、この拠点の「箱なし」の保管場所が自動で作られます。</p>
-    <?php endif; ?>
 
     <form method="post" class="button-row">
         <?= csrf_field() ?>
         <button type="submit" name="step" value="back" class="button-secondary">入力に戻る</button>
-        <button type="submit" name="step" value="commit"><?= $isEdit ? '更新する' : '登録する' ?></button>
+        <button type="submit" name="step" value="commit">
+            <?= $isEdit ? icon('edit') . '更新する' : icon('plus') . '登録する' ?>
+        </button>
     </form>
 
 <?php else: ?>
     <!-- ========== 入力画面 ========== -->
     <?php if (!empty($errors)): ?>
-        <p class="flash flash-error">入力内容に誤りがあります。</p>
+        <p class="flash flash-error">入力内容に誤りがあります。赤い文字の所を直してください。</p>
     <?php endif; ?>
 
     <form method="post">
         <?= csrf_field() ?>
 
-        <div class="form-row">
-            <label for="name">拠点名（必須）</label>
-            <input type="text" id="name" name="name" value="<?= h($input['name']) ?>">
-            <?= field_error($errors, 'name') ?>
+        <div class="card">
+            <div class="card-head">
+                <h2>拠点の情報</h2>
+            </div>
+            <div class="card-body">
+                <div class="form-row">
+                    <label for="name">拠点名</label>
+                    <input type="text" id="name" name="name" value="<?= h($input['name']) ?>" placeholder="例：京都店">
+                    <?= field_error($errors, 'name') ?>
+                </div>
+
+                <div class="form-row">
+                    <label for="note">備考 <span class="optional">任意</span></label>
+                    <textarea id="note" name="note" rows="4" placeholder="例：2027年4月開店予定"><?= h($input['note']) ?></textarea>
+                    <?= field_error($errors, 'note') ?>
+                </div>
+            </div>
         </div>
 
-        <div class="form-row">
-            <label for="note">備考</label>
-            <textarea id="note" name="note" rows="4"><?= h($input['note']) ?></textarea>
-            <?= field_error($errors, 'note') ?>
-        </div>
-
-        <p class="button-row">
+        <div class="button-row">
             <button type="submit" name="step" value="confirm">確認する</button>
             <a href="/locations/" class="button button-secondary">キャンセル</a>
-        </p>
+        </div>
     </form>
 <?php endif; ?>
 

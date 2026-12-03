@@ -780,3 +780,6 @@ td .button-row { margin: 0; flex-wrap: nowrap; }
 .card-action { border-color: #ecc4d6; background: var(--color-primary-soft); }
 .card-action .card-body { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .card-action .note { margin: 4px 0 0; }
+
+/* 入力欄を横に並べる（幅がせまいときは自動で縦に並ぶ） */
+.form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0 16px; max-width: 760px; }
