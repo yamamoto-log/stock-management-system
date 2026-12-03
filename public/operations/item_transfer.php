@@ -192,7 +192,10 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 $isOtherLocation = $locationId !== $user['location_id'];
 
-$pageTitle = '商品移動（発送）';
+$pageTitle    = '商品移動（発送）';
+$pageSubtitle = $showConfirm
+    ? 'まだ発送されていません。送り先と内容を確かめて「発送する」を押してください。'
+    : 'ほかの拠点へ商品を送ります。送り先で受取確認をするまで「輸送中」になります。';
 require __DIR__ . '/../../includes/layout/header.php';
 ?>
 
@@ -209,57 +212,70 @@ require __DIR__ . '/../../includes/layout/header.php';
         </p>
     <?php endif; ?>
 
-    <p>次の内容で発送します。よろしいですか？</p>
-
-    <div class="table-wrap">
-        <table class="detail-table">
-            <tr>
-                <th>送り元</th>
-                <td><?= h($locationNames[$locationId]) ?></td>
-            </tr>
-            <tr class="emphasis-row">
-                <th>送り先</th>
-                <td><?= h($destinations[(int)$input['to_location_id']] ?? '') ?>　<span class="emphasis-note">← 送り先が正しいか確認してください</span></td>
-            </tr>
-            <tr>
-                <th>備考</th>
-                <td><?= nl2br(h($input['note'])) ?></td>
-            </tr>
-        </table>
-    </div>
-
-    <div class="table-wrap">
-        <table>
-            <tr>
-                <th>保管場所 / 商品</th>
-                <th>発送数</th>
-                <th>残数<br>（発送前 → 後）</th>
-            </tr>
-            <?php foreach ($input['lines'] as $line): ?>
-                <?php $option = $stockOptions[$line['stock_key']] ?? null; ?>
+    <div class="card">
+        <div class="card-head">
+            <h2>発送の内容</h2>
+        </div>
+        <div class="table-wrap">
+            <table class="detail-table">
                 <tr>
-                    <td><?= h($option['name'] ?? '') ?></td>
-                    <td class="num"><?= h($line['qty']) ?></td>
-                    <td class="num">
-                        <?php if ($option !== null): ?>
-                            <?= h((string)$option['qty']) ?> → <?= h((string)($option['qty'] - (int)$line['qty'])) ?>
-                        <?php endif; ?>
+                    <th>送り元</th>
+                    <td><?= h($locationNames[$locationId]) ?></td>
+                </tr>
+                <tr class="emphasis-row">
+                    <th>送り先</th>
+                    <td>
+                        <?= h($destinations[(int)$input['to_location_id']] ?? '') ?>
+                        <span class="emphasis-note">← 送り先が正しいか確認してください</span>
                     </td>
                 </tr>
-            <?php endforeach; ?>
-        </table>
-    </div>
+                <tr>
+                    <th>備考</th>
+                    <td><?= $input['note'] === '' ? '<span class="muted">—</span>' : nl2br(h($input['note'])) ?></td>
+                </tr>
+            </table>
+        </div>
 
-    <p class="note">※ 発送すると送り元の在庫から減り、送り先で受取確認をするまで「輸送中」になります。</p>
+        <div class="card-head card-head-sub">
+            <h2>明細</h2>
+            <span class="note"><?= h((string)count($input['lines'])) ?> 行</span>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <tr>
+                    <th>保管場所 / 商品</th>
+                    <th class="num">発送数</th>
+                    <th class="num">残数（発送前 → 後）</th>
+                </tr>
+                <?php foreach ($input['lines'] as $line): ?>
+                    <?php $option = $stockOptions[$line['stock_key']] ?? null; ?>
+                    <tr>
+                        <td><?= h($option['name'] ?? '') ?></td>
+                        <td class="num qty"><?= h($line['qty']) ?></td>
+                        <td class="num nowrap">
+                            <?php if ($option !== null): ?>
+                                <?= h((string)$option['qty']) ?> → <strong><?= h((string)($option['qty'] - (int)$line['qty'])) ?></strong>
+                            <?php endif; ?>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+            </table>
+        </div>
+        <div class="card-foot">
+            発送すると送り元の在庫から減り、送り先で受取確認をするまで「輸送中」になります。
+        </div>
+    </div>
 
     <form method="post" class="button-row">
         <?= csrf_field() ?>
         <button type="submit" name="step" value="back" class="button-secondary">入力に戻る</button>
-        <button type="submit" name="step" value="commit">発送する</button>
+        <button type="submit" name="step" value="commit"><?= icon('truck') ?>発送する</button>
     </form>
 
 <?php else: ?>
     <!-- ========== 入力画面 ========== -->
+
+    <!-- 送り元の切り替え（GET で開き直す） -->
     <form method="get" class="search-form">
         <div class="form-row">
             <label for="location_id">送り元の拠点</label>
@@ -271,74 +287,100 @@ require __DIR__ . '/../../includes/layout/header.php';
                 <?php endforeach; ?>
             </select>
         </div>
-        <button type="submit" class="button-secondary">切り替える</button>
-        <span class="note">※ 切り替えると、入力中の明細は消えます。</span>
+        <div class="search-actions">
+            <button type="submit" class="button-secondary">切り替える</button>
+        </div>
+        <div class="search-options note">切り替えると、入力中の明細は消えます。</div>
     </form>
 
     <?php if (empty($stockOptions)): ?>
-        <p>この拠点には、発送できる在庫がありません。</p>
+        <div class="card">
+            <p class="empty">この拠点には、発送できる在庫がありません。</p>
+        </div>
     <?php else: ?>
 
         <?php if (!empty($errors)): ?>
-            <p class="flash flash-error">入力内容に誤りがあります。</p>
+            <p class="flash flash-error">入力内容に誤りがあります。赤い文字の所を直してください。</p>
         <?php endif; ?>
 
         <form method="post" novalidate>
             <?= csrf_field() ?>
 
-            <h2>明細</h2>
-            <?= field_error($errors, 'lines') ?>
-
-            <div id="lines">
-                <?php foreach ($input['lines'] as $i => $line): ?>
-                    <div class="line-row">
-                        <select name="stock_key[]">
-                            <option value="">保管場所 / 商品を選択</option>
-                            <?= stock_option_tags($stockOptions, $line['stock_key']) ?>
+            <!-- ★ 送り先（いちばん大事なので、最初に選ぶ） -->
+            <div class="card">
+                <div class="card-head">
+                    <h2>送り先</h2>
+                </div>
+                <div class="card-body">
+                    <div class="form-row">
+                        <label for="to_location_id">送り先の拠点</label>
+                        <select id="to_location_id" name="to_location_id">
+                            <option value="">選択してください</option>
+                            <?php foreach ($destinations as $id => $name): ?>
+                                <option value="<?= h((string)$id) ?>" <?= (string)$id === $input['to_location_id'] ? 'selected' : '' ?>><?= h($name) ?></option>
+                            <?php endforeach; ?>
                         </select>
-                        <input type="number" inputmode="numeric" name="qty[]" min="1" value="<?= h($line['qty']) ?>" placeholder="数量">
-                        <button type="button" class="button-secondary remove-line">削除</button>
-                        <?php if (isset($errors['line'][$i])): ?>
-                            <p class="field-error"><?= h($errors['line'][$i]) ?></p>
-                        <?php endif; ?>
+                        <?= field_error($errors, 'to_location_id') ?>
                     </div>
-                <?php endforeach; ?>
+                </div>
             </div>
 
-            <p><button type="button" id="add-line" class="button-secondary">＋ 行を追加</button></p>
+            <div class="card">
+                <div class="card-head">
+                    <h2>明細</h2>
+                    <span class="note">保管場所と商品を選び、発送する数を入力します。</span>
+                </div>
+                <div class="card-body">
+                    <?= field_error($errors, 'lines') ?>
 
+                    <div id="lines">
+                        <?php foreach ($input['lines'] as $i => $line): ?>
+                            <div class="line-row">
+                                <select name="stock_key[]" aria-label="保管場所 / 商品">
+                                    <option value="">保管場所 / 商品を選択</option>
+                                    <?= stock_option_tags($stockOptions, $line['stock_key']) ?>
+                                </select>
+                                <input type="number" inputmode="numeric" name="qty[]" min="1" value="<?= h($line['qty']) ?>" placeholder="数量" aria-label="数量">
+                                <button type="button" class="button-secondary button-sm remove-line">削除</button>
+                                <?php if (isset($errors['line'][$i])): ?>
+                                    <p class="field-error"><?= h($errors['line'][$i]) ?></p>
+                                <?php endif; ?>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+
+                    <button type="button" id="add-line" class="button-secondary button-sm"><?= icon('plus') ?>行を追加</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-head">
+                    <h2>備考</h2>
+                </div>
+                <div class="card-body">
+                    <div class="form-row">
+                        <label for="note">備考 <span class="optional">任意</span></label>
+                        <textarea id="note" name="note" rows="3" placeholder="例：週末のイベント用"><?= h($input['note']) ?></textarea>
+                        <?= field_error($errors, 'note') ?>
+                    </div>
+                </div>
+            </div>
+
+            <div class="button-row">
+                <button type="submit" name="step" value="confirm">確認する</button>
+            </div>
+
+            <!-- 行を追加するときの見本（画面には表示されない） -->
             <template id="line-template">
                 <div class="line-row">
-                    <select name="stock_key[]">
+                    <select name="stock_key[]" aria-label="保管場所 / 商品">
                         <option value="">保管場所 / 商品を選択</option>
                         <?= stock_option_tags($stockOptions) ?>
                     </select>
-                    <input type="number" inputmode="numeric" name="qty[]" min="1" placeholder="数量">
-                    <button type="button" class="button-secondary remove-line">削除</button>
+                    <input type="number" inputmode="numeric" name="qty[]" min="1" placeholder="数量" aria-label="数量">
+                    <button type="button" class="button-secondary button-sm remove-line">削除</button>
                 </div>
             </template>
-
-            <!-- ★ 送り先 -->
-            <div class="form-row">
-                <label for="to_location_id">送り先の拠点（必須）</label>
-                <select id="to_location_id" name="to_location_id">
-                    <option value="">選択してください</option>
-                    <?php foreach ($destinations as $id => $name): ?>
-                        <option value="<?= h((string)$id) ?>" <?= (string)$id === $input['to_location_id'] ? 'selected' : '' ?>><?= h($name) ?></option>
-                    <?php endforeach; ?>
-                </select>
-                <?= field_error($errors, 'to_location_id') ?>
-            </div>
-
-            <div class="form-row">
-                <label for="note">備考</label>
-                <textarea id="note" name="note" rows="3"><?= h($input['note']) ?></textarea>
-                <?= field_error($errors, 'note') ?>
-            </div>
-
-            <p class="button-row">
-                <button type="submit" name="step" value="confirm">確認する</button>
-            </p>
         </form>
 
         <script src="/assets/js/lines.js"></script>

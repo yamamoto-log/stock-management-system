@@ -200,7 +200,10 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 $isOtherLocation = $locationId !== $user['location_id'];
 
-$pageTitle = '箱ごと移動（発送）';
+$pageTitle    = '箱ごと移動（発送）';
+$pageSubtitle = $showConfirm
+    ? 'まだ発送されていません。送り先と箱を確かめて「発送する」を押してください。'
+    : '箱を中身ごと、ほかの拠点へ送ります。送り先で受取確認をするまで「輸送中」になります。';
 require __DIR__ . '/../../includes/layout/header.php';
 ?>
 
@@ -217,57 +220,70 @@ require __DIR__ . '/../../includes/layout/header.php';
         </p>
     <?php endif; ?>
 
-    <p>次の箱を、中身ごと発送します。よろしいですか？</p>
-
-    <div class="table-wrap">
-        <table class="detail-table">
-            <tr>
-                <th>送り元</th>
-                <td><?= h($locationNames[$locationId]) ?></td>
-            </tr>
-            <tr class="emphasis-row">
-                <th>送り先</th>
-                <td><?= h($destinations[(int)$input['to_location_id']] ?? '') ?>　<span class="emphasis-note">← 送り先が正しいか確認してください</span></td>
-            </tr>
-            <tr>
-                <th>備考</th>
-                <td><?= nl2br(h($input['note'])) ?></td>
-            </tr>
-        </table>
-    </div>
-
-    <div class="table-wrap">
-        <table>
-            <tr>
-                <th>箱</th>
-                <th>中身</th>
-                <th>点数</th>
-            </tr>
-            <?php foreach ($input['box_ids'] as $boxId): ?>
-                <?php $option = $boxOptions[(int)$boxId] ?? null; ?>
+    <div class="card">
+        <div class="card-head">
+            <h2>発送の内容</h2>
+        </div>
+        <div class="table-wrap">
+            <table class="detail-table">
                 <tr>
-                    <td><?= h(box_code((int)$boxId)) ?></td>
-                    <td>
-                        <?php foreach ($option['items'] ?? [] as [$name, $qty]): ?>
-                            <?= h($name) ?> ×<?= h((string)$qty) ?><br>
-                        <?php endforeach; ?>
-                    </td>
-                    <td class="num"><?= h((string)($option['total'] ?? '')) ?></td>
+                    <th>送り元</th>
+                    <td><?= h($locationNames[$locationId]) ?></td>
                 </tr>
-            <?php endforeach; ?>
-        </table>
-    </div>
+                <tr class="emphasis-row">
+                    <th>送り先</th>
+                    <td>
+                        <?= h($destinations[(int)$input['to_location_id']] ?? '') ?>
+                        <span class="emphasis-note">← 送り先が正しいか確認してください</span>
+                    </td>
+                </tr>
+                <tr>
+                    <th>備考</th>
+                    <td><?= $input['note'] === '' ? '<span class="muted">—</span>' : nl2br(h($input['note'])) ?></td>
+                </tr>
+            </table>
+        </div>
 
-    <p class="note">※ 発送すると、箱は送り先で受取確認をするまで「輸送中」になり、送り元の在庫から外れます。</p>
+        <div class="card-head card-head-sub">
+            <h2>送る箱</h2>
+            <span class="note"><?= h((string)count($input['box_ids'])) ?> 箱</span>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <tr>
+                    <th>箱</th>
+                    <th>中身</th>
+                    <th class="num">点数</th>
+                </tr>
+                <?php foreach ($input['box_ids'] as $boxId): ?>
+                    <?php $option = $boxOptions[(int)$boxId] ?? null; ?>
+                    <tr>
+                        <td class="nowrap"><span class="code"><?= h(box_code((int)$boxId)) ?></span></td>
+                        <td>
+                            <?php foreach ($option['items'] ?? [] as [$name, $qty]): ?>
+                                <div><?= h($name) ?> ×<?= h((string)$qty) ?></div>
+                            <?php endforeach; ?>
+                        </td>
+                        <td class="num qty"><?= h((string)($option['total'] ?? '')) ?></td>
+                    </tr>
+                <?php endforeach; ?>
+            </table>
+        </div>
+        <div class="card-foot">
+            発送すると、箱は送り先で受取確認をするまで「輸送中」になり、送り元の在庫から外れます。
+        </div>
+    </div>
 
     <form method="post" class="button-row">
         <?= csrf_field() ?>
         <button type="submit" name="step" value="back" class="button-secondary">入力に戻る</button>
-        <button type="submit" name="step" value="commit">発送する</button>
+        <button type="submit" name="step" value="commit"><?= icon('truck') ?>発送する</button>
     </form>
 
 <?php else: ?>
     <!-- ========== 入力画面 ========== -->
+
+    <!-- 送り元の切り替え（GET で開き直す） -->
     <form method="get" class="search-form">
         <div class="form-row">
             <label for="location_id">送り元の拠点</label>
@@ -279,72 +295,97 @@ require __DIR__ . '/../../includes/layout/header.php';
                 <?php endforeach; ?>
             </select>
         </div>
-        <button type="submit" class="button-secondary">切り替える</button>
-        <span class="note">※ 切り替えると、選んだ箱は消えます。</span>
+        <div class="search-actions">
+            <button type="submit" class="button-secondary">切り替える</button>
+        </div>
+        <div class="search-options note">切り替えると、選んだ箱は消えます。</div>
     </form>
 
     <?php if (empty($boxOptions)): ?>
-        <p>この拠点には、送れる箱がありません（中身のある使用中の箱だけを送れます）。</p>
+        <div class="card">
+            <p class="empty">この拠点には、送れる箱がありません（中身のある使用中の箱だけを送れます）。</p>
+        </div>
     <?php else: ?>
 
         <?php if (!empty($errors)): ?>
-            <p class="flash flash-error">入力内容に誤りがあります。</p>
+            <p class="flash flash-error">入力内容に誤りがあります。赤い文字の所を直してください。</p>
         <?php endif; ?>
 
         <form method="post" novalidate>
             <?= csrf_field() ?>
 
-            <h2>送る箱</h2>
-            <?= field_error($errors, 'box_ids') ?>
+            <!-- ★ 送り先（いちばん大事なので、最初に選ぶ） -->
+            <div class="card">
+                <div class="card-head">
+                    <h2>送り先</h2>
+                </div>
+                <div class="card-body">
+                    <div class="form-row">
+                        <label for="to_location_id">送り先の拠点</label>
+                        <select id="to_location_id" name="to_location_id">
+                            <option value="">選択してください</option>
+                            <?php foreach ($destinations as $id => $name): ?>
+                                <option value="<?= h((string)$id) ?>" <?= (string)$id === $input['to_location_id'] ? 'selected' : '' ?>><?= h($name) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <?= field_error($errors, 'to_location_id') ?>
+                    </div>
+                </div>
+            </div>
 
-            <div class="table-wrap">
-                <table>
-                    <tr>
-                        <th>送る</th>
-                        <th>箱</th>
-                        <th>メモ</th>
-                        <th>中身</th>
-                        <th>点数</th>
-                    </tr>
-                    <?php foreach ($boxOptions as $boxId => $option): ?>
+            <div class="card">
+                <div class="card-head">
+                    <h2>送る箱</h2>
+                    <span class="note">送る箱にチェックを付けます。中身のある使用中の箱だけが表示されます。</span>
+                </div>
+                <?php if (isset($errors['box_ids'])): ?>
+                    <div class="card-body"><?= field_error($errors, 'box_ids') ?></div>
+                <?php endif; ?>
+                <div class="table-wrap">
+                    <table>
                         <tr>
-                            <td>
-                                <input type="checkbox" name="box_ids[]" id="box_<?= h((string)$boxId) ?>" value="<?= h((string)$boxId) ?>"
-                                    <?= in_array((string)$boxId, $input['box_ids'], true) ? 'checked' : '' ?>>
-                            </td>
-                            <td><label for="box_<?= h((string)$boxId) ?>"><?= h(box_code($boxId)) ?></label></td>
-                            <td><?= h($option['note'] ?? '') ?></td>
-                            <td>
-                                <?php foreach ($option['items'] as [$name, $qty]): ?>
-                                    <?= h($name) ?> ×<?= h((string)$qty) ?><br>
-                                <?php endforeach; ?>
-                            </td>
-                            <td class="num"><?= h((string)$option['total']) ?></td>
+                            <th class="col-check">送る</th>
+                            <th>箱</th>
+                            <th>メモ</th>
+                            <th>中身</th>
+                            <th class="num">点数</th>
                         </tr>
-                    <?php endforeach; ?>
-                </table>
+                        <?php foreach ($boxOptions as $boxId => $option): ?>
+                            <tr>
+                                <td class="col-check">
+                                    <input type="checkbox" name="box_ids[]" id="box_<?= h((string)$boxId) ?>" value="<?= h((string)$boxId) ?>"
+                                        <?= in_array((string)$boxId, $input['box_ids'], true) ? 'checked' : '' ?>>
+                                </td>
+                                <td class="nowrap"><label for="box_<?= h((string)$boxId) ?>" class="code"><?= h(box_code($boxId)) ?></label></td>
+                                <td><?= ($option['note'] ?? '') === '' ? '<span class="muted">—</span>' : h($option['note']) ?></td>
+                                <td>
+                                    <?php foreach ($option['items'] as [$name, $qty]): ?>
+                                        <div><?= h($name) ?> ×<?= h((string)$qty) ?></div>
+                                    <?php endforeach; ?>
+                                </td>
+                                <td class="num qty"><?= h((string)$option['total']) ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </table>
+                </div>
             </div>
 
-            <div class="form-row">
-                <label for="to_location_id">送り先の拠点（必須）</label>
-                <select id="to_location_id" name="to_location_id">
-                    <option value="">選択してください</option>
-                    <?php foreach ($destinations as $id => $name): ?>
-                        <option value="<?= h((string)$id) ?>" <?= (string)$id === $input['to_location_id'] ? 'selected' : '' ?>><?= h($name) ?></option>
-                    <?php endforeach; ?>
-                </select>
-                <?= field_error($errors, 'to_location_id') ?>
+            <div class="card">
+                <div class="card-head">
+                    <h2>備考</h2>
+                </div>
+                <div class="card-body">
+                    <div class="form-row">
+                        <label for="note">備考 <span class="optional">任意</span></label>
+                        <textarea id="note" name="note" rows="3" placeholder="例：衣替え"><?= h($input['note']) ?></textarea>
+                        <?= field_error($errors, 'note') ?>
+                    </div>
+                </div>
             </div>
 
-            <div class="form-row">
-                <label for="note">備考</label>
-                <textarea id="note" name="note" rows="3"><?= h($input['note']) ?></textarea>
-                <?= field_error($errors, 'note') ?>
-            </div>
-
-            <p class="button-row">
+            <div class="button-row">
                 <button type="submit" name="step" value="confirm">確認する</button>
-            </p>
+            </div>
         </form>
     <?php endif; ?>
 <?php endif; ?>

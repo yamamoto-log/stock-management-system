@@ -220,11 +220,16 @@ $isReceived  = $transfer['status'] === 'received';
 $isCancelled = $transfer['status'] === 'cancelled';
 $typeName    = $isBoxTransfer ? '箱ごと移動' : '商品移動';   // ★
 
-$pageTitle = '移動詳細';
+/** 日時を「2026/12/03 15:26」の形にする（秒は出さない） */
+function format_datetime(?string $value): string
+{
+    return $value === null ? '' : date('Y/m/d H:i', strtotime($value));
+}
+
+$pageTitle    = $typeName . ' #' . $operationId;
+$pageSubtitle = $transfer['from_name'] . ' → ' . $transfer['to_name'];
 require __DIR__ . '/../../includes/layout/header.php';
 ?>
-
-<h2><?= h($typeName) ?> #<?= h((string)$operationId) ?>：<?= h($transfer['from_name']) ?> → <?= h($transfer['to_name']) ?></h2>
 
 <?php if ($confirmAction !== null): ?>
     <div class="confirm-box">
@@ -240,155 +245,197 @@ require __DIR__ . '/../../includes/layout/header.php';
         <form method="post" class="button-row">
             <?= csrf_field() ?>
             <input type="hidden" name="action" value="<?= h($confirmAction) ?>">
-            <button type="submit" name="step" value="commit">
-                <?= $confirmAction === 'receive' ? '受取確認する' : '取り消す' ?>
-            </button>
+            <?php if ($confirmAction === 'receive'): ?>
+                <button type="submit" name="step" value="commit"><?= icon('inbox') ?>受取確認する</button>
+            <?php else: ?>
+                <button type="submit" name="step" value="commit" class="button-danger">取り消す</button>
+            <?php endif; ?>
             <a href="<?= h($backTo) ?>" class="button button-secondary">キャンセル</a>
         </form>
     </div>
 <?php endif; ?>
 
-<div class="table-wrap">
-    <table class="detail-table">
-        <tr>
-            <th>種類</th>
-            <td><?= h($typeName) ?></td>
-        </tr>
-        <tr>
-            <th>状態</th>
-            <td><strong><?= h(label('transfer', $transfer['status'])) ?></strong></td>
-        </tr>
-        <tr>
-            <th>送り元</th>
-            <td><?= h($transfer['from_name']) ?></td>
-        </tr>
-        <tr>
-            <th>送り先</th>
-            <td><?= h($transfer['to_name']) ?></td>
-        </tr>
-        <tr>
-            <th>発送</th>
-            <td><?= h($transfer['created_at']) ?>（<?= h($transfer['user_name']) ?>）</td>
-        </tr>
-        <?php if ($transfer['received_at'] !== null): ?>
+<?php if ($isInTransit && $confirmAction === null): ?>
+    <!-- 受取確認（輸送中のときだけ。この画面でいちばん大事な操作なので、上に出す） -->
+    <div class="card card-action">
+        <div class="card-body">
+            <div>
+                <strong><?= h($transfer['to_name']) ?>に届いたら、受取確認をしてください</strong>
+                <p class="note">送り先で検品（数や状態の確認）が終わってから行ってください。</p>
+            </div>
+            <form method="post">
+                <?= csrf_field() ?>
+                <input type="hidden" name="action" value="receive">
+                <button type="submit" name="step" value="confirm"><?= icon('inbox') ?>受取確認</button>
+            </form>
+        </div>
+    </div>
+<?php endif; ?>
+
+<div class="card">
+    <div class="card-head">
+        <h2>移動の情報</h2>
+    </div>
+    <div class="table-wrap">
+        <table class="detail-table">
             <tr>
-                <th>受取</th>
-                <td><?= h($transfer['received_at']) ?>（<?= h($transfer['received_name']) ?>）</td>
+                <th>種類</th>
+                <td><?= h($typeName) ?></td>
             </tr>
-        <?php endif; ?>
-        <?php if ($transfer['cancelled_at'] !== null): ?>
             <tr>
-                <th>取消</th>
-                <td><?= h($transfer['cancelled_at']) ?>（<?= h($transfer['cancelled_name']) ?>）</td>
+                <th>状態</th>
+                <td><span class="badge <?= h(transfer_badge_class($transfer['status'])) ?>"><?= h(label('transfer', $transfer['status'])) ?></span></td>
             </tr>
-        <?php endif; ?>
-        <tr>
-            <th>備考</th>
-            <td><?= nl2br(h($transfer['note'])) ?></td>
-        </tr>
-    </table>
+            <tr>
+                <th>送り元</th>
+                <td><?= h($transfer['from_name']) ?></td>
+            </tr>
+            <tr>
+                <th>送り先</th>
+                <td><?= h($transfer['to_name']) ?></td>
+            </tr>
+            <tr>
+                <th>発送</th>
+                <td><?= h(format_datetime($transfer['created_at'])) ?> <span class="muted">（<?= h($transfer['user_name']) ?>）</span></td>
+            </tr>
+            <?php if ($transfer['received_at'] !== null): ?>
+                <tr>
+                    <th>受取</th>
+                    <td><?= h(format_datetime($transfer['received_at'])) ?> <span class="muted">（<?= h($transfer['received_name']) ?>）</span></td>
+                </tr>
+            <?php endif; ?>
+            <?php if ($transfer['cancelled_at'] !== null): ?>
+                <tr>
+                    <th>取消</th>
+                    <td><?= h(format_datetime($transfer['cancelled_at'])) ?> <span class="muted">（<?= h($transfer['cancelled_name']) ?>）</span></td>
+                </tr>
+            <?php endif; ?>
+            <tr>
+                <th>備考</th>
+                <td><?= ($transfer['note'] ?? '') === '' ? '<span class="muted">—</span>' : nl2br(h($transfer['note'])) ?></td>
+            </tr>
+        </table>
+    </div>
 </div>
 
-<?php if ($isInTransit): ?>
-    <div class="button-row">
-        <form method="post">
-            <?= csrf_field() ?>
-            <input type="hidden" name="action" value="receive">
-            <button type="submit" name="step" value="confirm">受取確認</button>
-        </form>
-        <form method="post">
-            <?= csrf_field() ?>
-            <input type="hidden" name="action" value="cancel">
-            <button type="submit" name="step" value="confirm" class="button-secondary">発送を取り消す</button>
-        </form>
+<div class="card">
+    <div class="card-head">
+        <h2>明細</h2>
+        <?php if ($isBoxTransfer): ?>
+            <span class="note"><?= h((string)count($boxLines)) ?> 箱</span>
+        <?php else: ?>
+            <span class="note"><?= h((string)count($lines)) ?> 行</span>
+        <?php endif; ?>
     </div>
-    <p class="note">※ 受取確認は、送り先で検品が終わってから行ってください。</p>
-<?php endif; ?>
 
-<h2>明細</h2>
-
-<?php if ($isBoxTransfer): ?>
-    <!-- ★ 箱ごと移動の明細 -->
-    <div class="table-wrap">
-        <table>
-            <tr>
-                <th>箱</th>
-                <th>中身（現在）</th>
-                <th>点数</th>
-            </tr>
-            <?php foreach ($boxLines as $boxId => $boxLine): ?>
+    <?php if ($isBoxTransfer): ?>
+        <!-- ★ 箱ごと移動の明細 -->
+        <div class="table-wrap">
+            <table>
                 <tr>
-                    <td><a href="/boxes/show.php?id=<?= h((string)$boxId) ?>"><?= h(box_code($boxId)) ?></a></td>
-                    <td>
-                        <?php if (empty($boxLine['items'])): ?>
-                            （空）
-                        <?php else: ?>
-                            <?php foreach ($boxLine['items'] as [$name, $qty]): ?>
-                                <?= h($name) ?> ×<?= h((string)$qty) ?><br>
-                            <?php endforeach; ?>
-                        <?php endif; ?>
-                    </td>
-                    <td class="num"><?= h((string)$boxLine['total']) ?></td>
+                    <th>箱</th>
+                    <th>中身（現在）</th>
+                    <th class="num">点数</th>
                 </tr>
-            <?php endforeach; ?>
-        </table>
-    </div>
-    <?php if (!$isInTransit): ?>
-        <p class="note">※ 中身は、今の箱の中身です。受取後や取消後に入れ替えた場合は、発送したときの中身と異なります。</p>
-    <?php endif; ?>
-
-<?php else: ?>
-    <div class="table-wrap">
-        <table>
-            <tr>
-                <th>商品</th>
-                <th>数量</th>
-                <th>送り元の保管場所<br>（<?= h($transfer['from_name']) ?>）</th>
-                <th>
-                    <?= $isCancelled ? '戻した保管場所' : '送り先の保管場所' ?><br>
-                    （<?= h($isCancelled ? $transfer['from_name'] : $transfer['to_name']) ?>）
-                </th>
-                <?php if ($isReceived): ?><th>操作</th><?php endif; ?>
-            </tr>
-            <?php foreach ($lines as $line): ?>
-                <tr>
-                    <td>
-                        <a href="/products/show.php?id=<?= h((string)$line['product_id']) ?>">
-                            <?= h($products[(int)$line['product_id']] ?? product_code((int)$line['product_id'])) ?>
-                        </a>
-                    </td>
-                    <td class="num"><?= h((string)$line['qty']) ?></td>
-                    <td><?= h(storage_name($line['from_box_id'] !== null ? (int)$line['from_box_id'] : null, $line['from_loose'])) ?></td>
-                    <?php if ($isCancelled): ?>
-                        <td><?= h(storage_name($line['returned_box_id'] !== null ? (int)$line['returned_box_id'] : null, $line['returned_loose'])) ?></td>
-                    <?php else: ?>
-                        <td><?= h(storage_name($line['to_box_id'] !== null ? (int)$line['to_box_id'] : null, $line['to_loose'])) ?></td>
-                    <?php endif; ?>
-                    <?php if ($isReceived): ?>
+                <?php foreach ($boxLines as $boxId => $boxLine): ?>
+                    <tr>
+                        <td class="nowrap"><a class="code" href="/boxes/show.php?id=<?= h((string)$boxId) ?>"><?= h(box_code($boxId)) ?></a></td>
                         <td>
-                            <a href="/operations/relocation.php?box_id=<?= h((string)$line['to_box_id']) ?>&product_id=<?= h((string)$line['product_id']) ?>&qty=<?= h((string)$line['qty']) ?>">
-                                保管場所変更
+                            <?php if (empty($boxLine['items'])): ?>
+                                <span class="muted">（空）</span>
+                            <?php else: ?>
+                                <?php foreach ($boxLine['items'] as [$name, $qty]): ?>
+                                    <div><?= h($name) ?> ×<?= h((string)$qty) ?></div>
+                                <?php endforeach; ?>
+                            <?php endif; ?>
+                        </td>
+                        <td class="num qty"><?= h((string)$boxLine['total']) ?></td>
+                    </tr>
+                <?php endforeach; ?>
+            </table>
+        </div>
+        <?php if (!$isInTransit): ?>
+            <div class="card-foot">
+                中身は、今の箱の中身です。受取後や取消後に入れ替えた場合は、発送したときの中身と異なります。
+            </div>
+        <?php endif; ?>
+
+    <?php else: ?>
+        <div class="table-wrap">
+            <table>
+                <tr>
+                    <th>商品</th>
+                    <th class="num">数量</th>
+                    <th>送り元（<?= h($transfer['from_name']) ?>）</th>
+                    <th>
+                        <?= $isCancelled ? '戻した場所' : '送り先' ?>（<?= h($isCancelled ? $transfer['from_name'] : $transfer['to_name']) ?>）
+                    </th>
+                    <?php if ($isReceived): ?><th></th><?php endif; ?>
+                </tr>
+                <?php foreach ($lines as $line): ?>
+                    <tr>
+                        <td>
+                            <a href="/products/show.php?id=<?= h((string)$line['product_id']) ?>">
+                                <?= h($products[(int)$line['product_id']] ?? product_code((int)$line['product_id'])) ?>
                             </a>
                         </td>
-                    <?php endif; ?>
-                </tr>
-            <?php endforeach; ?>
-        </table>
+                        <td class="num qty"><?= h((string)$line['qty']) ?></td>
+                        <td class="nowrap"><?= h(storage_name($line['from_box_id'] !== null ? (int)$line['from_box_id'] : null, $line['from_loose'])) ?></td>
+                        <?php
+                        // 取消なら戻した場所、それ以外は送り先の場所（輸送中はまだ決まっていない）
+                        $placeName = $isCancelled
+                            ? storage_name($line['returned_box_id'] !== null ? (int)$line['returned_box_id'] : null, $line['returned_loose'])
+                            : storage_name($line['to_box_id'] !== null ? (int)$line['to_box_id'] : null, $line['to_loose']);
+                        ?>
+                        <td class="nowrap">
+                            <?php if ($placeName === ''): ?>
+                                <span class="muted">受取後に決まります</span>
+                            <?php else: ?>
+                                <?= h($placeName) ?>
+                            <?php endif; ?>
+                        </td>
+                        <?php if ($isReceived): ?>
+                            <td class="nowrap">
+                                <a class="button button-secondary button-sm"
+                                    href="/operations/relocation.php?box_id=<?= h((string)$line['to_box_id']) ?>&product_id=<?= h((string)$line['product_id']) ?>&qty=<?= h((string)$line['qty']) ?>">
+                                    保管場所変更
+                                </a>
+                            </td>
+                        <?php endif; ?>
+                    </tr>
+                <?php endforeach; ?>
+            </table>
+        </div>
+    <?php endif; ?>
+
+    <?php if ($isReceived): ?>
+        <div class="card-foot">
+            検品で数が合わなかったときは、この移動に関連づけて在庫調整をしてください：
+            <a href="/operations/adjustment.php?location_id=<?= h((string)$transfer['to_location_id']) ?>&related_operation_id=<?= h((string)$operationId) ?>">
+                <?= h($transfer['to_name']) ?>の在庫を調整する
+            </a> ／
+            <a href="/operations/adjustment.php?location_id=<?= h((string)$transfer['from_location_id']) ?>&related_operation_id=<?= h((string)$operationId) ?>">
+                <?= h($transfer['from_name']) ?>の在庫を調整する
+            </a>
+        </div>
+    <?php endif; ?>
+</div>
+
+<?php if ($isInTransit && $confirmAction === null): ?>
+    <!-- 取消（取り返しがつきにくいので、画面のいちばん下に離して置く） -->
+    <div class="card danger-zone">
+        <div class="card-body">
+            <div>
+                <strong>発送を取り消す</strong>
+                <p class="note"><?= $isBoxTransfer ? '箱は' . h($transfer['from_name']) . 'で使用中に戻ります。' : '商品は' . h($transfer['from_name']) . 'の元の保管場所に戻ります。' ?>間違えて発送したときに使います。</p>
+            </div>
+            <form method="post">
+                <?= csrf_field() ?>
+                <input type="hidden" name="action" value="cancel">
+                <button type="submit" name="step" value="confirm" class="button-danger button-sm">発送を取り消す</button>
+            </form>
+        </div>
     </div>
 <?php endif; ?>
-
-<?php if ($isReceived): ?>
-    <p class="note">
-        検品で数が合わなかったときは、この移動に関連づけて在庫調整をしてください：
-        <a href="/operations/adjustment.php?location_id=<?= h((string)$transfer['to_location_id']) ?>&related_operation_id=<?= h((string)$operationId) ?>">
-            <?= h($transfer['to_name']) ?>の在庫を調整する
-        </a> ／
-        <a href="/operations/adjustment.php?location_id=<?= h((string)$transfer['from_location_id']) ?>&related_operation_id=<?= h((string)$operationId) ?>">
-            <?= h($transfer['from_name']) ?>の在庫を調整する
-        </a>
-    </p>
-<?php endif; ?>
-
-<p><a href="/transfers/">移動一覧に戻る</a></p>
 
 <?php require __DIR__ . '/../../includes/layout/footer.php'; ?>

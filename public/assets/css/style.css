@@ -775,3 +775,8 @@ td .button-row { margin: 0; flex-wrap: nowrap; }
 .danger-zone { border-color: #f1b8b3; }
 .danger-zone .card-body { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .danger-zone .note { margin: 4px 0 0; }
+
+/* この画面でいちばん大事な操作をまとめた枠（受取確認など）。ローズの淡い色で目立たせる */
+.card-action { border-color: #ecc4d6; background: var(--color-primary-soft); }
+.card-action .card-body { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.card-action .note { margin: 4px 0 0; }
