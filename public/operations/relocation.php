@@ -205,11 +205,10 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
         if ($commitError === '') {
             form_clear($formKey);
+            set_flash('success', '保管場所を変更しました。');
             if ($isNewBox) {
-                $code = box_code($toBoxId);
-                set_flash('success', "保管場所を変更しました。新しい箱 {$code} を作りました。ラベルに {$code} と書いてください。");
-            } else {
-                set_flash('success', '保管場所を変更しました。');
+                // 箱の詳細画面で、ラベルに書く番号を大きく出す
+                redirect('/boxes/show.php?id=' . $toBoxId . '&created=1');
             }
             redirect('/boxes/show.php?id=' . $toBoxId);
         }
@@ -220,7 +219,10 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 $isOtherLocation = $locationId !== $user['location_id'];
 
-$pageTitle = '保管場所変更';
+$pageTitle    = '保管場所変更';
+$pageSubtitle = $showConfirm
+    ? 'まだ登録されていません。内容を確かめて「変更する」を押してください。'
+    : '同じ拠点の中で、商品を別の箱や「箱なし」に移します。新しい箱を作って移すこともできます。';
 require __DIR__ . '/../../includes/layout/header.php';
 ?>
 
@@ -237,57 +239,71 @@ require __DIR__ . '/../../includes/layout/header.php';
         </p>
     <?php endif; ?>
 
-    <p>次の内容で保管場所を変更します。よろしいですか？</p>
-
-    <div class="table-wrap">
-        <table class="detail-table">
-            <tr>
-                <th>拠点</th>
-                <td><?= h($locationNames[$locationId]) ?></td>
-            </tr>
-            <tr>
-                <th>移動元</th>
-                <td><?= h($storages[$fromBoxId] ?? '') ?></td>
-            </tr>
-            <tr>
-                <th>移動先</th>
-                <td>
-                    <?php if ($input['dest_type'] === 'new'): ?>
-                        新しい箱を作る（番号は登録後に表示されます）
-                        <?php if ($input['new_note'] !== ''): ?><br>メモ：<?= nl2br(h($input['new_note'])) ?><?php endif; ?>
+    <div class="card">
+        <div class="card-head">
+            <h2>保管場所変更の内容</h2>
+        </div>
+        <div class="table-wrap">
+            <table class="detail-table">
+                <tr>
+                    <th>拠点</th>
+                    <td><strong><?= h($locationNames[$locationId]) ?></strong></td>
+                </tr>
+                <tr>
+                    <th>移動元</th>
+                    <td><?= h($storages[$fromBoxId] ?? '') ?></td>
+                </tr>
+                <tr>
+                    <th>移動先</th>
+                    <td>
+                        <?php if ($input['dest_type'] === 'new'): ?>
+                            <span class="badge badge-primary">新しい箱</span>
+                            <span class="note">番号は登録後に表示されます</span>
+                            <?php if ($input['new_note'] !== ''): ?>
+                                <div>メモ：<?= nl2br(h($input['new_note'])) ?></div>
+                            <?php endif; ?>
                         <?php else: ?>
                             <?= h($destinations[(int)$input['to_box_id']] ?? '') ?>
                         <?php endif; ?>
-                </td>
-            </tr>
-        </table>
-    </div>
-
-    <div class="table-wrap">
-        <table>
-            <tr>
-                <th>商品</th>
-                <th>移す数</th>
-                <th>移動元の残数<br>（変更前 → 後）</th>
-            </tr>
-            <?php foreach ($input['lines'] as $productId => $qty): ?>
-                <tr>
-                    <td><?= h($products[$productId] ?? product_code($productId)) ?></td>
-                    <td class="num"><?= h($qty) ?></td>
-                    <td class="num"><?= h((string)($items[$productId] ?? 0)) ?> → <?= h((string)(($items[$productId] ?? 0) - (int)$qty)) ?></td>
+                    </td>
                 </tr>
-            <?php endforeach; ?>
-        </table>
+            </table>
+        </div>
+
+        <div class="card-head card-head-sub">
+            <h2>移す商品</h2>
+            <span class="note"><?= h((string)count($input['lines'])) ?> 件</span>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <tr>
+                    <th>商品</th>
+                    <th class="num">移す数</th>
+                    <th class="num">移動元の残数（変更前 → 後）</th>
+                </tr>
+                <?php foreach ($input['lines'] as $productId => $qty): ?>
+                    <tr>
+                        <td><?= h($products[$productId] ?? product_code($productId)) ?></td>
+                        <td class="num qty"><?= h($qty) ?></td>
+                        <td class="num nowrap">
+                            <?= h((string)($items[$productId] ?? 0)) ?> → <strong><?= h((string)(($items[$productId] ?? 0) - (int)$qty)) ?></strong>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+            </table>
+        </div>
     </div>
 
     <form method="post" class="button-row">
         <?= csrf_field() ?>
         <button type="submit" name="step" value="back" class="button-secondary">入力に戻る</button>
-        <button type="submit" name="step" value="commit">変更する</button>
+        <button type="submit" name="step" value="commit"><?= icon('layers') ?>変更する</button>
     </form>
 
 <?php else: ?>
     <!-- ========== 入力画面 ========== -->
+
+    <!-- 拠点と移動元の切り替え（GET で開き直す） -->
     <form method="get" class="search-form">
         <div class="form-row">
             <label for="location_id">拠点</label>
@@ -307,78 +323,103 @@ require __DIR__ . '/../../includes/layout/header.php';
                 <?php endforeach; ?>
             </select>
         </div>
-        <button type="submit" class="button-secondary">切り替える</button>
-        <span class="note">※ 拠点を変えたときは、移動元を選び直してから、もう一度「切り替える」を押してください。</span>
+        <div class="search-actions">
+            <button type="submit" class="button-secondary">切り替える</button>
+        </div>
+        <div class="search-options note">拠点を変えたときは、移動元を選び直してから、もう一度「切り替える」を押してください。</div>
     </form>
 
     <?php if (empty($items)): ?>
-        <p>この保管場所には、移せる商品がありません。</p>
+        <div class="card">
+            <p class="empty">この保管場所には、移せる商品がありません。</p>
+        </div>
     <?php else: ?>
 
         <?php if (!empty($errors)): ?>
-            <p class="flash flash-error">入力内容に誤りがあります。</p>
+            <p class="flash flash-error">入力内容に誤りがあります。赤い文字の所を直してください。</p>
         <?php endif; ?>
 
         <form method="post" novalidate>
             <?= csrf_field() ?>
 
-            <h2>移す商品</h2>
-            <?= field_error($errors, 'lines') ?>
-
-            <div class="table-wrap">
-                <table>
-                    <tr>
-                        <th><label><input type="checkbox" id="check-all"> すべて</label></th>
-                        <th>商品</th>
-                        <th>残数</th>
-                        <th>移す数</th>
-                    </tr>
-                    <?php foreach ($items as $productId => $remain): ?>
+            <div class="card">
+                <div class="card-head">
+                    <h2>移す商品</h2>
+                    <span class="note">移す商品にチェックを付け、移す数を入力します。</span>
+                </div>
+                <?php if (field_error($errors, 'lines') !== ''): ?>
+                    <div class="card-body"><?= field_error($errors, 'lines') ?></div>
+                <?php endif; ?>
+                <div class="table-wrap">
+                    <table>
                         <tr>
-                            <td><input type="checkbox" class="line-check" name="check[<?= h((string)$productId) ?>]" value="1"
-                                    <?= isset($input['lines'][$productId]) ? 'checked' : '' ?>></td>
-                            <td><?= h($products[$productId] ?? product_code($productId)) ?></td>
-                            <td class="num"><?= h((string)$remain) ?></td>
-                            <td>
-                                <input type="number" inputmode="numeric" name="qty[<?= h((string)$productId) ?>]" min="1" max="<?= h((string)$remain) ?>"
-                                    value="<?= h($qtyInputs[$productId] ?? (string)$remain) ?>" style="width: 6em;">
-                                <?php if (isset($errors['line'][$productId])): ?>
-                                    <p class="field-error"><?= h($errors['line'][$productId]) ?></p>
-                                <?php endif; ?>
-                            </td>
+                            <th class="col-check"><label><input type="checkbox" id="check-all"> すべて</label></th>
+                            <th>商品</th>
+                            <th class="num">残数</th>
+                            <th>移す数</th>
                         </tr>
-                    <?php endforeach; ?>
-                </table>
+                        <?php foreach ($items as $productId => $remain): ?>
+                            <tr>
+                                <td class="col-check">
+                                    <input type="checkbox" class="line-check" name="check[<?= h((string)$productId) ?>]" value="1"
+                                        aria-label="<?= h($products[$productId] ?? product_code($productId)) ?> を移す"
+                                        <?= isset($input['lines'][$productId]) ? 'checked' : '' ?>>
+                                </td>
+                                <td><?= h($products[$productId] ?? product_code($productId)) ?></td>
+                                <td class="num"><?= h((string)$remain) ?></td>
+                                <td>
+                                    <input type="number" inputmode="numeric" class="input-qty" name="qty[<?= h((string)$productId) ?>]" min="1" max="<?= h((string)$remain) ?>"
+                                        value="<?= h($qtyInputs[$productId] ?? (string)$remain) ?>" aria-label="移す数">
+                                    <?php if (isset($errors['line'][$productId])): ?>
+                                        <p class="field-error"><?= h($errors['line'][$productId]) ?></p>
+                                    <?php endif; ?>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </table>
+                </div>
             </div>
 
-            <h2>移動先</h2>
-            <?= field_error($errors, 'dest_type') ?>
-            <div class="form-row">
-                <label>
-                    <input type="radio" name="dest_type" value="existing" style="width:auto;"
-                        <?= $input['dest_type'] === 'existing' ? 'checked' : '' ?> <?= empty($destinations) ? 'disabled' : '' ?>>
-                    既存の保管場所
-                </label>
-                <select name="to_box_id">
-                    <?php foreach ($destinations as $id => $text): ?>
-                        <option value="<?= h((string)$id) ?>" <?= (string)$id === $input['to_box_id'] ? 'selected' : '' ?>><?= h($text) ?></option>
-                    <?php endforeach; ?>
-                </select>
-                <?= field_error($errors, 'to_box_id') ?>
-            </div>
-            <div class="form-row">
-                <label>
-                    <input type="radio" name="dest_type" value="new" style="width:auto;"
-                        <?= $input['dest_type'] === 'new' ? 'checked' : '' ?>>
-                    新しい箱を作る
-                </label>
-                <textarea name="new_note" rows="2" placeholder="メモ（例：夏物の浴衣。倉庫の奥の棚）"><?= h($input['new_note']) ?></textarea>
-                <?= field_error($errors, 'new_note') ?>
+            <div class="card">
+                <div class="card-head">
+                    <h2>移動先</h2>
+                </div>
+                <div class="card-body">
+                    <?= field_error($errors, 'dest_type') ?>
+
+                    <div class="form-row">
+                        <label>
+                            <input type="radio" name="dest_type" value="existing"
+                                <?= $input['dest_type'] === 'existing' ? 'checked' : '' ?> <?= empty($destinations) ? 'disabled' : '' ?>>
+                            今ある保管場所に移す
+                        </label>
+                        <div class="choice-body">
+                            <select name="to_box_id" aria-label="移動先の保管場所">
+                                <?php foreach ($destinations as $id => $text): ?>
+                                    <option value="<?= h((string)$id) ?>" <?= (string)$id === $input['to_box_id'] ? 'selected' : '' ?>><?= h($text) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                            <?= field_error($errors, 'to_box_id') ?>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <label>
+                            <input type="radio" name="dest_type" value="new"
+                                <?= $input['dest_type'] === 'new' ? 'checked' : '' ?>>
+                            新しい箱を作って移す
+                        </label>
+                        <div class="choice-body">
+                            <textarea name="new_note" rows="2" placeholder="箱のメモ（例：夏物の浴衣。倉庫の奥の棚）" aria-label="新しい箱のメモ"><?= h($input['new_note']) ?></textarea>
+                            <?= field_error($errors, 'new_note') ?>
+                        </div>
+                    </div>
+                </div>
             </div>
 
-            <p class="button-row">
+            <div class="button-row">
                 <button type="submit" name="step" value="confirm">確認する</button>
-            </p>
+            </div>
         </form>
 
         <script>

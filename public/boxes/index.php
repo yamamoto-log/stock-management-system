@@ -222,33 +222,30 @@ require __DIR__ . '/../../includes/layout/header.php';
                     $isRetired = $box['status'] === 'retired';
                     ?>
                     <tr class="<?= $isLoose ? 'loose-row' : '' ?> <?= $isRetired ? 'is-inactive' : '' ?>">
-                        <td>
+                        <td class="nowrap">
                             <a class="code" href="/boxes/show.php?id=<?= h((string)$box['id']) ?>">
                                 <?= $isLoose ? '箱なし' : h(box_code((int)$box['id'])) ?>
                             </a>
                         </td>
-                        <td><?= h($box['location_name']) ?></td>
-                        <td>
-                            <?php if ($box['status'] === 'in_transit'): ?>
-                                <span class="badge badge-warning">輸送中</span>
-                            <?php elseif ($isRetired): ?>
-                                <span class="badge badge-neutral">廃止</span>
+                        <td class="nowrap"><?= h($box['location_name']) ?></td>
+                        <td class="nowrap">
+                            <?php if (!$isLoose): ?>
+                                <span class="badge <?= h(box_badge_class($box['status'])) ?>"><?= h(label('box', $box['status'])) ?></span>
                             <?php endif; ?>
                         </td>
                         <?php if ($isLoose): ?>
                             <td class="muted">—</td>
                             <td class="muted">—</td>
                         <?php else: ?>
-                            <td><?= h(season_labels($box['seasons'])) ?></td>
-                            <td><?= $box['category_names'] === null ? '<span class="muted">（空）</span>' : h($box['category_names']) ?></td>
+                            <td class="nowrap"><?= h(season_labels($box['seasons'])) ?></td>
+                            <td class="nowrap"><?= $box['category_names'] === null ? '<span class="muted">（空）</span>' : h($box['category_names']) ?></td>
                         <?php endif; ?>
                         <td class="num qty"><?= h((string)$box['total_qty']) ?></td>
                         <?php if ($hasProductFilter): ?>
                             <td class="num"><?= h((string)$box['match_qty']) ?></td>
                         <?php endif; ?>
-                        <td><?= $isLoose ? '<span class="muted">店頭など、箱に入っていない商品</span>' : nl2br(h($box['note'])) ?></td>
-                    </tr>
-                <?php endforeach; ?>
+                        <td><?= $isLoose ? '<span class="muted">—</span>' : nl2br(h($box['note'])) ?></td>
+                    <?php endforeach; ?>
             </table>
         </div>
     <?php endif; ?>

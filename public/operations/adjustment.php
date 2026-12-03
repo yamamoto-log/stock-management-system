@@ -250,7 +250,10 @@ function line_name(array $line, bool $isIncrease, array $products, array $stockO
 
 $isOtherLocation = $locationId !== $user['location_id'];
 
-$pageTitle = '在庫調整';
+$pageTitle    = '在庫調整';
+$pageSubtitle = $showConfirm
+    ? 'まだ登録されていません。内容を確かめて「調整する」を押してください。'
+    : '棚卸しや検品で、記録と実際の数が合わなかったときに、在庫の数を直します。';
 require __DIR__ . '/../../includes/layout/header.php';
 ?>
 
@@ -267,51 +270,72 @@ require __DIR__ . '/../../includes/layout/header.php';
         </p>
     <?php endif; ?>
 
-    <p>次の内容で在庫を<strong><?= h($modes[$mode]) ?></strong>調整をします。よろしいですか？</p>
-
-    <div class="table-wrap">
-        <table class="detail-table">
-            <tr>
-                <th>拠点</th>
-                <td><?= h($locationNames[$locationId]) ?></td>
-            </tr>
-            <tr>
-                <th>調整</th>
-                <td><?= h($modes[$mode]) ?></td>
-            </tr>
-            <tr>
-                <th>理由</th>
-                <td><?= nl2br(h($input['note'])) ?></td>
-            </tr>
-        </table>
-    </div>
-
-    <div class="table-wrap">
-        <table>
-            <tr>
-                <th>保管場所 / 商品</th>
-                <th><?= $isIncrease ? '増やす数' : '減らす数' ?></th>
-            </tr>
-            <?php foreach ($input['lines'] as $line): ?>
+    <div class="card">
+        <div class="card-head">
+            <h2>在庫調整の内容</h2>
+        </div>
+        <div class="table-wrap">
+            <table class="detail-table">
                 <tr>
-                    <td><?= h(line_name($line, $isIncrease, $products ?? [], $stockOptions ?? [], $storages ?? [])) ?></td>
-                    <td class="num"><?= h($line['qty']) ?></td>
+                    <th>拠点</th>
+                    <td><strong><?= h($locationNames[$locationId]) ?></strong></td>
                 </tr>
-            <?php endforeach; ?>
-        </table>
+                <tr>
+                    <th>調整</th>
+                    <td>
+                        <span class="badge <?= $isIncrease ? 'badge-success' : 'badge-danger' ?>">在庫を<?= h($modes[$mode]) ?></span>
+                    </td>
+                </tr>
+                <tr>
+                    <th>理由</th>
+                    <td><?= nl2br(h($input['note'])) ?></td>
+                </tr>
+                <tr>
+                    <th>関連する移動</th>
+                    <td>
+                        <?php if ($input['related_operation_id'] !== ''): ?>
+                            <?= h($relatedOptions[(int)$input['related_operation_id']] ?? '') ?>
+                        <?php else: ?>
+                            <span class="muted">—</span>
+                        <?php endif; ?>
+                    </td>
+                </tr>
+            </table>
+        </div>
+
+        <div class="card-head card-head-sub">
+            <h2>明細</h2>
+            <span class="note"><?= h((string)count($input['lines'])) ?> 行</span>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <tr>
+                    <th>保管場所 / 商品</th>
+                    <th class="num"><?= $isIncrease ? '増やす数' : '減らす数' ?></th>
+                </tr>
+                <?php foreach ($input['lines'] as $line): ?>
+                    <tr>
+                        <td><?= h(line_name($line, $isIncrease, $products ?? [], $stockOptions ?? [], $storages ?? [])) ?></td>
+                        <td class="num qty"><?= $isIncrease ? '+' : '−' ?><?= h($line['qty']) ?></td>
+                    </tr>
+                <?php endforeach; ?>
+            </table>
+        </div>
     </div>
 
     <form method="post" class="button-row">
         <?= csrf_field() ?>
         <button type="submit" name="step" value="back" class="button-secondary">入力に戻る</button>
-        <button type="submit" name="step" value="commit">調整する</button>
+        <button type="submit" name="step" value="commit" class="<?= $isIncrease ? '' : 'button-danger' ?>"><?= icon('edit') ?>調整する</button>
     </form>
 
 <?php else: ?>
     <!-- ========== 入力画面 ========== -->
+
+    <!-- 拠点と、増やすか減らすかの切り替え（GET で開き直す） -->
     <form method="get" class="search-form">
         <div class="form-row">
-            <label for="location_id">拠点</label>
+            <label for="location_id">調整する拠点</label>
             <select id="location_id" name="location_id">
                 <?php foreach ($locations as $location): ?>
                     <option value="<?= h((string)$location['id']) ?>"
@@ -325,117 +349,134 @@ require __DIR__ . '/../../includes/layout/header.php';
             <label for="mode">調整</label>
             <select id="mode" name="mode">
                 <?php foreach ($modes as $value => $text): ?>
-                    <option value="<?= h($value) ?>" <?= $mode === $value ? 'selected' : '' ?>><?= h($text) ?></option>
+                    <option value="<?= h($value) ?>" <?= $mode === $value ? 'selected' : '' ?>>在庫を<?= h($text) ?></option>
                 <?php endforeach; ?>
             </select>
         </div>
         <?php if ($startRelatedId > 0): ?>
             <input type="hidden" name="related_operation_id" value="<?= h((string)$startRelatedId) ?>">
         <?php endif; ?>
-        <button type="submit" class="button-secondary">切り替える</button>
-        <span class="note">※ 切り替えると、入力中の明細は消えます。</span>
+        <div class="search-actions">
+            <button type="submit" class="button-secondary">切り替える</button>
+        </div>
+        <div class="search-options note">切り替えると、入力中の明細は消えます。</div>
     </form>
 
     <?php if (!$isIncrease && empty($stockOptions)): ?>
-        <p>この拠点には、減らせる在庫がありません。</p>
+        <div class="card">
+            <p class="empty">この拠点には、減らせる在庫がありません。</p>
+        </div>
     <?php else: ?>
 
         <?php if (!empty($errors)): ?>
-            <p class="flash flash-error">入力内容に誤りがあります。</p>
+            <p class="flash flash-error">入力内容に誤りがあります。赤い文字の所を直してください。</p>
         <?php endif; ?>
 
         <form method="post" novalidate>
             <?= csrf_field() ?>
 
-            <h2>明細（<?= h($modes[$mode]) ?>）</h2>
-            <?= field_error($errors, 'lines') ?>
+            <div class="card">
+                <div class="card-head">
+                    <h2>
+                        明細
+                        <span class="badge <?= $isIncrease ? 'badge-success' : 'badge-danger' ?>">在庫を<?= h($modes[$mode]) ?></span>
+                    </h2>
+                    <span class="note">
+                        <?= $isIncrease ? '商品・入れる保管場所・増やす数を入力します。' : '保管場所と商品を選び、減らす数を入力します。' ?>
+                    </span>
+                </div>
+                <div class="card-body">
+                    <?= field_error($errors, 'lines') ?>
 
-            <div id="lines">
-                <?php foreach ($input['lines'] as $i => $line): ?>
-                    <div class="line-row">
-                        <?php if ($isIncrease): ?>
-                            <select name="product_id[]">
-                                <option value="">商品を選択</option>
-                                <?php foreach ($products as $id => $text): ?>
-                                    <option value="<?= h((string)$id) ?>" <?= (string)$id === $line['product_id'] ? 'selected' : '' ?>><?= h($text) ?></option>
-                                <?php endforeach; ?>
-                            </select>
-                            <select name="box_id[]">
-                                <?php foreach ($storages as $id => $text): ?>
-                                    <option value="<?= h((string)$id) ?>" <?= (string)$id === $line['box_id'] ? 'selected' : '' ?>><?= h($text) ?></option>
-                                <?php endforeach; ?>
-                            </select>
-                        <?php else: ?>
-                            <select name="stock_key[]">
-                                <option value="">保管場所 / 商品を選択</option>
-                                <?= stock_option_tags($stockOptions, $line['stock_key']) ?>
-                            </select>
-                        <?php endif; ?>
-                        <input type="number" inputmode="numeric" name="qty[]" min="1" <?= $isIncrease ? 'max="9999"' : '' ?>
-                            value="<?= h($line['qty']) ?>" placeholder="数量">
-                        <button type="button" class="button-secondary remove-line">削除</button>
-                        <?php if (isset($errors['line'][$i])): ?>
-                            <p class="field-error"><?= h($errors['line'][$i]) ?></p>
-                        <?php endif; ?>
+                    <div id="lines">
+                        <?php foreach ($input['lines'] as $i => $line): ?>
+                            <div class="line-row">
+                                <?php if ($isIncrease): ?>
+                                    <select name="product_id[]" aria-label="商品">
+                                        <option value="">商品を選択</option>
+                                        <?php foreach ($products as $id => $text): ?>
+                                            <option value="<?= h((string)$id) ?>" <?= (string)$id === $line['product_id'] ? 'selected' : '' ?>><?= h($text) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                    <select name="box_id[]" aria-label="入れる保管場所">
+                                        <?php foreach ($storages as $id => $text): ?>
+                                            <option value="<?= h((string)$id) ?>" <?= (string)$id === $line['box_id'] ? 'selected' : '' ?>><?= h($text) ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                <?php else: ?>
+                                    <select name="stock_key[]" aria-label="保管場所 / 商品">
+                                        <option value="">保管場所 / 商品を選択</option>
+                                        <?= stock_option_tags($stockOptions, $line['stock_key']) ?>
+                                    </select>
+                                <?php endif; ?>
+                                <input type="number" inputmode="numeric" name="qty[]" min="1" <?= $isIncrease ? 'max="9999"' : '' ?>
+                                    value="<?= h($line['qty']) ?>" placeholder="数量" aria-label="数量">
+                                <button type="button" class="button-secondary button-sm remove-line">削除</button>
+                                <?php if (isset($errors['line'][$i])): ?>
+                                    <p class="field-error"><?= h($errors['line'][$i]) ?></p>
+                                <?php endif; ?>
+                            </div>
+                        <?php endforeach; ?>
                     </div>
-                <?php endforeach; ?>
+
+                    <button type="button" id="add-line" class="button-secondary button-sm"><?= icon('plus') ?>行を追加</button>
+                </div>
             </div>
 
-            <p><button type="button" id="add-line" class="button-secondary">＋ 行を追加</button></p>
+            <div class="card">
+                <div class="card-head">
+                    <h2>理由・関連する移動</h2>
+                </div>
+                <div class="card-body">
+                    <div class="form-row">
+                        <label for="note">理由</label>
+                        <textarea id="note" name="note" rows="3" placeholder="例：棚卸しで数え直したところ、記録より1枚多かった"><?= h($input['note']) ?></textarea>
+                        <?= field_error($errors, 'note') ?>
+                    </div>
 
+                    <div class="form-row">
+                        <label for="related_operation_id">関連する移動 <span class="optional">任意</span></label>
+                        <select id="related_operation_id" name="related_operation_id">
+                            <option value="">なし</option>
+                            <?php foreach ($relatedOptions as $id => $text): ?>
+                                <option value="<?= h((string)$id) ?>" <?= (string)$id === $input['related_operation_id'] ? 'selected' : '' ?>><?= h($text) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <p class="note">検品で数が合わなかったときなど、移動の差異を直す場合に選びます。</p>
+                        <?= field_error($errors, 'related_operation_id') ?>
+                    </div>
+                </div>
+            </div>
+
+            <div class="button-row">
+                <button type="submit" name="step" value="confirm">確認する</button>
+            </div>
+
+            <!-- 行を追加するときの見本（画面には表示されない） -->
             <template id="line-template">
                 <div class="line-row">
                     <?php if ($isIncrease): ?>
-                        <select name="product_id[]">
+                        <select name="product_id[]" aria-label="商品">
                             <option value="">商品を選択</option>
                             <?php foreach ($products as $id => $text): ?>
                                 <option value="<?= h((string)$id) ?>"><?= h($text) ?></option>
                             <?php endforeach; ?>
                         </select>
-                        <select name="box_id[]">
+                        <select name="box_id[]" aria-label="入れる保管場所">
                             <?php foreach ($storages as $id => $text): ?>
                                 <option value="<?= h((string)$id) ?>" <?= $id === $looseBoxId ? 'selected' : '' ?>><?= h($text) ?></option>
                             <?php endforeach; ?>
                         </select>
                     <?php else: ?>
-                        <select name="stock_key[]">
+                        <select name="stock_key[]" aria-label="保管場所 / 商品">
                             <option value="">保管場所 / 商品を選択</option>
                             <?= stock_option_tags($stockOptions) ?>
                         </select>
                     <?php endif; ?>
-                    <input type="number" inputmode="numeric" name="qty[]" min="1" <?= $isIncrease ? 'max="9999"' : '' ?> placeholder="数量">
-                    <button type="button" class="button-secondary remove-line">削除</button>
+                    <input type="number" inputmode="numeric" name="qty[]" min="1" <?= $isIncrease ? 'max="9999"' : '' ?> placeholder="数量" aria-label="数量">
+                    <button type="button" class="button-secondary button-sm remove-line">削除</button>
                 </div>
             </template>
-
-            <div class="form-row">
-                <label for="related_operation_id">関連する移動（任意）</label>
-                <select id="related_operation_id" name="related_operation_id">
-                    <option value="">なし</option>
-                    <?php foreach ($relatedOptions as $id => $text): ?>
-                        <option value="<?= h((string)$id) ?>" <?= (string)$id === $input['related_operation_id'] ? 'selected' : '' ?>><?= h($text) ?></option>
-                    <?php endforeach; ?>
-                </select>
-                <p class="note">検品で数が合わなかったときなど、移動の差異を直す場合に選びます。</p>
-                <?= field_error($errors, 'related_operation_id') ?>
-            </div>
-
-            <div class="form-row">
-                <label for="note">理由（必須）</label>
-                <textarea id="note" name="note" rows="3" placeholder="例：棚卸しで数え直したところ、記録より1枚多かった"><?= h($input['note']) ?></textarea>
-                <?= field_error($errors, 'note') ?>
-            </div>
-
-            <?php if ($input['related_operation_id'] !== ''): ?>
-                <tr>
-                    <th>関連する移動</th>
-                    <td><?= h($relatedOptions[(int)$input['related_operation_id']] ?? '') ?></td>
-                </tr>
-            <?php endif; ?>
-
-            <p class="button-row">
-                <button type="submit" name="step" value="confirm">確認する</button>
-            </p>
         </form>
 
         <script src="/assets/js/lines.js"></script>

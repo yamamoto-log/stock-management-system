@@ -718,3 +718,60 @@ a.stat-link:hover { text-decoration: none; border-color: #d9a6be; }
 
 /* 表の中のボタンの並び：上下の余白をなくし、折り返さない */
 td .button-row { margin: 0; flex-wrap: nowrap; }
+
+/* ---------------------------------------------------------------------
+   入力画面（入庫・出庫など）
+   --------------------------------------------------------------------- */
+
+/* カードの中の明細の行：枠を外して、行と行のあいだに線を引く */
+.card-body .line-row { padding: 0; margin-bottom: 10px; background: none; border: none; }
+.card-body .line-row + .line-row { padding-top: 10px; border-top: 1px solid var(--color-border); }
+
+/* 明細の選択欄は、空いている幅いっぱいに広げる */
+.line-row select { flex: 1 1 200px; max-width: none; }
+.line-row input[type="number"] { flex: none; width: 6em; }
+
+/* 「行を追加」ボタンと明細のあいだを少しあける */
+.card-body > .button-sm { margin-top: 4px; }
+
+/* ラベルの横の「任意」 */
+.optional { margin-left: 4px; font-size: 11px; font-weight: 400; color: var(--color-text-muted); }
+
+/* カードの中の確認の表は、カードの幅いっぱいにする */
+.card .table-wrap:has(> .detail-table) { max-width: none; }
+
+/* 移す数の入力欄（表の中） */
+.input-qty { width: 6em; }
+
+/* チェックボックスの列：中身の幅だけにする */
+.col-check { width: 1%; white-space: nowrap; }
+
+/* ラジオボタンで選ぶ項目の、下の入力欄を少し右に下げる（どのラジオボタンの欄か分かるように） */
+.choice-body { margin: 6px 0 0 22px; }
+
+/* 新しい箱を作ったときの、ラベルの番号の案内 */
+.label-notice {
+  margin: 0 0 16px;
+  padding: 16px 20px;
+  background: var(--color-warning-soft);
+  border: 1px solid #f1d9a6;
+  border-left: 4px solid #d99a00;
+  border-radius: var(--radius);
+}
+.label-notice p { margin: 0; }
+.label-notice-code {
+  margin-top: 8px !important;
+  font-family: "Roboto Mono", "Consolas", monospace;
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: .05em;
+  color: var(--color-text);
+}
+
+/* 表の中の小さなリンク（メモの「編集」） */
+.inline-link { margin-left: 8px; font-size: 13px; }
+
+/* 廃止など、取り返しのつかない操作をまとめた枠（画面のいちばん下） */
+.danger-zone { border-color: #f1b8b3; }
+.danger-zone .card-body { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.danger-zone .note { margin: 4px 0 0; }

@@ -157,3 +157,15 @@ function icon(string $name): string
 {
     return '<svg class="icon" aria-hidden="true"><use href="#i-' . h($name) . '"></use></svg>';
 }
+
+/**
+ * 箱の状態に合わせたラベルのクラスを返す（使用中＝緑、輸送中＝黄、廃止＝灰）
+ */
+function box_badge_class(string $status): string
+{
+    return match ($status) {
+        'active'     => 'badge-success',
+        'in_transit' => 'badge-warning',
+        default      => 'badge-neutral',
+    };
+}
