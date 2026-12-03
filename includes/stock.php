@@ -361,3 +361,16 @@ function is_transfer(string $type): bool
 {
     return in_array($type, ['item_transfer', 'box_transfer'], true);
 }
+
+/**
+ * 移動の状態に合わせたラベルのクラスを返す
+ * （輸送中＝黄、受取済み＝緑、取消＝灰）
+ */
+function transfer_badge_class(string $status): string
+{
+    return match ($status) {
+        'in_transit' => 'badge-warning',
+        'received'   => 'badge-success',
+        default      => 'badge-neutral',
+    };
+}

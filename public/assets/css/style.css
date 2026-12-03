@@ -374,8 +374,10 @@ td.num, th.num { text-align: right; }
 /* 小計・合計の行 */
 .subtotal-row td, .subtotal-row th { font-weight: 700; background: var(--color-surface-muted); color: var(--color-text); }
 
-/* 箱一覧の「箱なし」の行 */
-.loose-row td { background: var(--color-info-soft); }
+/* 箱なし（店頭など）の行：ほかの行と区別できる程度の薄い色 */
+.loose-row td {
+    background: var(--color-bg);
+}
 
 /* 停止中・廃止など、今は使っていないものの行。ボタンは押せるように文字の色だけ変える */
 .is-inactive td { color: #9aa1a9; }
@@ -696,3 +698,6 @@ a.stat-link:hover { text-decoration: none; border-color: #d9a6be; }
   font-size: 20px;
   font-weight: 700;
 }
+
+/* 折り返さない（短い文字が1文字ずつ縦に並ぶのを防ぐ） */
+.nowrap { white-space: nowrap; }
