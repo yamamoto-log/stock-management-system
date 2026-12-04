@@ -199,23 +199,27 @@ require __DIR__ . '/../../includes/layout/header.php';
                     <?php endif; ?>
                     <th class="num">在庫数<br>（全拠点）</th>
                     <th class="num">輸送中</th>
-                    <th>状態</th>
                 </tr>
                 <?php foreach ($products as $product): ?>
                     <?php $isInactive = $product['status'] === 'inactive'; ?>
                     <tr class="<?= $isInactive ? 'is-inactive' : '' ?>">
-                        <td>
+                        <td class="nowrap">
                             <a class="code" href="/products/show.php?id=<?= h((string)$product['id']) ?>">
                                 <?= h(product_code((int)$product['id'])) ?>
                             </a>
                         </td>
-                        <td><?= h($product['name']) ?></td>
-                        <td><?= h($product['size']) ?></td>
-                        <td><?= h($product['category_name']) ?></td>
-                        <td><?= h(label('target', $product['target'])) ?></td>
-                        <td><?= h(label('season', $product['season'])) ?></td>
-                        <td><?= h($product['color']) ?></td>
-                        <td><?= h($product['pattern']) ?></td>
+                        <td class="nowrap">
+                            <?= h($product['name']) ?>
+                            <?php if ($isInactive): ?>
+                                <span class="badge badge-neutral">廃番</span>
+                            <?php endif; ?>
+                        </td>
+                        <td class="nowrap"><?= ($product['size'] ?? '') === '' ? '<span class="muted">—</span>' : h($product['size']) ?></td>
+                        <td class="nowrap"><?= h($product['category_name']) ?></td>
+                        <td class="nowrap"><?= h(label('target', $product['target'])) ?></td>
+                        <td class="nowrap"><?= h(label('season', $product['season'])) ?></td>
+                        <td class="nowrap"><?= ($product['color'] ?? '') === '' ? '<span class="muted">—</span>' : h($product['color']) ?></td>
+                        <td class="nowrap"><?= ($product['pattern'] ?? '') === '' ? '<span class="muted">—</span>' : h($product['pattern']) ?></td>
                         <?php if ($locationId > 0): ?>
                             <td class="num qty"><?= h((string)$product['location_qty']) ?></td>
                         <?php endif; ?>
@@ -223,11 +227,6 @@ require __DIR__ . '/../../includes/layout/header.php';
                         <td class="num">
                             <?php if ((int)$product['transit_qty'] > 0): ?>
                                 <span class="badge badge-warning"><?= h((string)$product['transit_qty']) ?></span>
-                            <?php endif; ?>
-                        </td>
-                        <td>
-                            <?php if ($isInactive): ?>
-                                <span class="badge badge-neutral">廃番</span>
                             <?php endif; ?>
                         </td>
                     </tr>

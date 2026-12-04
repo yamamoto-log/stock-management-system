@@ -141,10 +141,8 @@ require __DIR__ . '/../../includes/layout/header.php';
                 <?php $isActive = $location['status'] === 'active'; ?>
                 <tr class="<?= $isActive ? '' : 'is-inactive' ?>">
                     <td class="nowrap"><strong><?= h($location['name']) ?></strong></td>
-                    <td>
-                        <?php if (!$isActive): ?>
-                            <span class="badge badge-neutral"><?= h(label('status', $location['status'])) ?></span>
-                        <?php endif; ?>
+                    <td class="nowrap">
+                        <span class="badge <?= $isActive ? 'badge-success' : 'badge-neutral' ?>"><?= h(label('status', $location['status'])) ?></span>
                     </td>
                     <td class="num qty"><?= h((string)$location['stock_qty']) ?></td>
                     <td class="num"><?= h((string)$location['box_count']) ?></td>

@@ -93,86 +93,94 @@ function storage_link(?string $boxId, ?string $looseLocationId): string
     return '<a href="/boxes/show.php?id=' . h((string)$id) . '">' . h(box_code($id)) . '</a>';
 }
 
-$pageTitle = '履歴詳細';
+$locationName = $operation['from_name'] ?? $operation['to_name'] ?? '';
+$isAdjustment = $operation['type'] === 'adjustment';
+
+$pageTitle    = $typeName . ' #' . $operationId;
+$pageSubtitle = $locationName . '　' . date('Y/m/d H:i', strtotime($operation['created_at']));
 require __DIR__ . '/../../includes/layout/header.php';
 ?>
 
-<h2><?= h($typeName) ?> #<?= h((string)$operationId) ?></h2>
-
-<div class="table-wrap">
-    <table class="detail-table">
-        <tr>
-            <th>操作</th>
-            <td><?= h($typeName) ?></td>
-        </tr>
-        <tr>
-            <th>日時</th>
-            <td><?= h($operation['created_at']) ?></td>
-        </tr>
-        <tr>
-            <th>操作者</th>
-            <td><?= h($operation['user_name']) ?></td>
-        </tr>
-        <tr>
-            <th>拠点</th>
-            <td><?= h($operation['from_name'] ?? $operation['to_name'] ?? '') ?></td>
-        </tr>
-        <?php if ($operation['reason'] !== null): ?>
+<div class="card">
+    <div class="card-head">
+        <h2>操作の情報</h2>
+    </div>
+    <div class="table-wrap">
+        <table class="detail-table">
             <tr>
-                <th>理由</th>
-                <td><?= h(label('reason', $operation['reason'])) ?></td>
+                <th>操作</th>
+                <td><span class="badge <?= h(event_badge_class($operation['type'], 'done')) ?>"><?= h($typeName) ?></span></td>
             </tr>
-        <?php endif; ?>
-        <tr>
-            <th><?= $operation['type'] === 'adjustment' ? '理由' : '備考' ?></th>
-            <td><?= nl2br(h($operation['note'])) ?></td>
-        </tr>
-        <?php if ($related !== false && $related !== null): ?>
             <tr>
-                <th>関連する移動</th>
-                <td>
-                    <a href="/transfers/show.php?id=<?= h((string)$related['id']) ?>">
-                        #<?= h((string)$related['id']) ?>　<?= h($related['from_name']) ?> → <?= h($related['to_name']) ?>
-                    </a>
-                </td>
+                <th>日時</th>
+                <td><?= h(date('Y/m/d H:i', strtotime($operation['created_at']))) ?> <span class="muted">（<?= h($operation['user_name']) ?>）</span></td>
             </tr>
-        <?php endif; ?>
-    </table>
+            <tr>
+                <th>拠点</th>
+                <td><?= h($locationName) ?></td>
+            </tr>
+            <?php if ($operation['reason'] !== null): ?>
+                <tr>
+                    <th>理由</th>
+                    <td><?= h(label('reason', $operation['reason'])) ?></td>
+                </tr>
+            <?php endif; ?>
+            <tr>
+                <th><?= $isAdjustment ? '理由' : '備考' ?></th>
+                <td><?= ($operation['note'] ?? '') === '' ? '<span class="muted">—</span>' : nl2br(h($operation['note'])) ?></td>
+            </tr>
+            <?php if ($related !== false && $related !== null): ?>
+                <tr>
+                    <th>関連する移動</th>
+                    <td>
+                        <a href="/transfers/show.php?id=<?= h((string)$related['id']) ?>">
+                            #<?= h((string)$related['id']) ?>　<?= h($related['from_name']) ?> → <?= h($related['to_name']) ?>
+                        </a>
+                    </td>
+                </tr>
+            <?php endif; ?>
+        </table>
+    </div>
 </div>
 
-<h2>明細</h2>
-<div class="table-wrap">
-    <table>
-        <tr>
-            <th>商品</th>
-            <th>数量</th>
-            <th>移動元の<br>保管場所</th>
-            <th>移動先の<br>保管場所</th>
-        </tr>
-        <?php foreach ($lines as $line): ?>
-            <?php
-            // 増えた（移動先だけ）は +、減った（移動元だけ）は −、移した（両方）は符号なし
-            $sign = '';
-            if ($line['from_box_id'] === null) {
-                $sign = '+';
-            } elseif ($line['to_box_id'] === null) {
-                $sign = '−';
-            }
-            ?>
+<div class="card">
+    <div class="card-head">
+        <h2>明細</h2>
+        <span class="note"><?= h((string)count($lines)) ?> 行</span>
+    </div>
+    <div class="table-wrap">
+        <table>
             <tr>
-                <td>
-                    <a href="/products/show.php?id=<?= h((string)$line['product_id']) ?>">
-                        <?= h($products[(int)$line['product_id']] ?? product_code((int)$line['product_id'])) ?>
-                    </a>
-                </td>
-                <td class="num"><?= h($sign . $line['qty']) ?></td>
-                <td><?= storage_link($line['from_box_id'], $line['from_loose']) ?></td>
-                <td><?= storage_link($line['to_box_id'], $line['to_loose']) ?></td>
+                <th>商品</th>
+                <th class="num">数量</th>
+                <th>出した保管場所</th>
+                <th>入れた保管場所</th>
             </tr>
-        <?php endforeach; ?>
-    </table>
+            <?php foreach ($lines as $line): ?>
+                <?php
+                // 増えた（入れた所だけ）は +、減った（出した所だけ）は −、移した（両方）は符号なし
+                $sign = '';
+                if ($line['from_box_id'] === null) {
+                    $sign = '+';
+                } elseif ($line['to_box_id'] === null) {
+                    $sign = '−';
+                }
+                $fromPlace = storage_link($line['from_box_id'], $line['from_loose']);
+                $toPlace   = storage_link($line['to_box_id'], $line['to_loose']);
+                ?>
+                <tr>
+                    <td>
+                        <a href="/products/show.php?id=<?= h((string)$line['product_id']) ?>">
+                            <?= h($products[(int)$line['product_id']] ?? product_code((int)$line['product_id'])) ?>
+                        </a>
+                    </td>
+                    <td class="num qty"><?= h($sign . $line['qty']) ?></td>
+                    <td class="nowrap"><?= $fromPlace === '' ? '<span class="muted">—</span>' : $fromPlace ?></td>
+                    <td class="nowrap"><?= $toPlace === '' ? '<span class="muted">—</span>' : $toPlace ?></td>
+                </tr>
+            <?php endforeach; ?>
+        </table>
+    </div>
 </div>
-
-<p><a href="/histories/">履歴に戻る</a></p>
 
 <?php require __DIR__ . '/../../includes/layout/footer.php'; ?>

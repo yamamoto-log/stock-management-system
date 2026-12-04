@@ -187,7 +187,8 @@ if ($isBoxTransfer) {
         $boxLines[$boxId] ??= ['items' => [], 'total' => 0];
         if ($row['product_id'] !== null) {
             $productId = (int)$row['product_id'];
-            $boxLines[$boxId]['items'][] = [$products[$productId] ?? product_code($productId), (int)$row['qty']];
+            // [商品ID, 商品名, 数量]（商品ID は、商品の詳細へのリンクに使う）
+            $boxLines[$boxId]['items'][] = [$productId, $products[$productId] ?? product_code($productId), (int)$row['qty']];
             $boxLines[$boxId]['total']  += (int)$row['qty'];
         }
     }
@@ -344,8 +345,10 @@ require __DIR__ . '/../../includes/layout/header.php';
                             <?php if (empty($boxLine['items'])): ?>
                                 <span class="muted">（空）</span>
                             <?php else: ?>
-                                <?php foreach ($boxLine['items'] as [$name, $qty]): ?>
-                                    <div><?= h($name) ?> ×<?= h((string)$qty) ?></div>
+                                <?php foreach ($boxLine['items'] as [$itemProductId, $name, $qty]): ?>
+                                    <div>
+                                        <a href="/products/show.php?id=<?= h((string)$itemProductId) ?>"><?= h($name) ?></a> ×<?= h((string)$qty) ?>
+                                    </div>
                                 <?php endforeach; ?>
                             <?php endif; ?>
                         </td>

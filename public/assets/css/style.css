@@ -783,3 +783,9 @@ td .button-row { margin: 0; flex-wrap: nowrap; }
 
 /* 入力欄を横に並べる（幅がせまいときは自動で縦に並ぶ） */
 .form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0 16px; max-width: 760px; }
+
+/* 表の中で、名前の下に小さく出す補足（サイズ・色・柄など） */
+.sub { display: block; margin-top: 2px; font-size: 12px; color: var(--color-text-muted); }
+
+/* 数の大きなカードを3つ並べる（商品の詳細の、拠点の在庫・輸送中・総数） */
+.stat-grid.stat-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }

@@ -348,7 +348,7 @@ function event_badge_class(string $type, string $event): string
         'stock_in'      => 'badge-success',
         'stock_out'     => 'badge-danger',
         'adjustment'    => 'badge-warning',
-        'relocation'    => 'badge-neutral',
+        'relocation'    => 'badge-primary',
         'item_transfer' => 'badge-info',
         'box_transfer'  => 'badge-info',
     ][$type] ?? 'badge-neutral';
