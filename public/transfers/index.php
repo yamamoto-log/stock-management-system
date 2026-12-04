@@ -34,7 +34,7 @@ if (!array_key_exists($relation, $relations)) {
 }
 
 // ---------------------------------------------------------------
-// 2. 一覧を取り出す（今は商品移動だけ。箱ごと移動は Issue 12 で追加）
+// 2. 一覧を取り出す（商品移動と箱ごと移動）
 // ---------------------------------------------------------------
 $where  = ["o.type IN ('item_transfer', 'box_transfer')"];
 $params = [];
@@ -80,13 +80,18 @@ $stmt = $pdo->prepare(
 $stmt->execute([$myLoc]);
 $waitingCount = (int)$stmt->fetchColumn();
 
-$pageTitle = '移動一覧';
+$pageTitle    = '移動一覧';
+$pageSubtitle = '拠点のあいだで送った商品や箱を確認できます。届いたら、移動の番号を開いて受け取ってください。';
+$pageActions  = [
+    ['href' => '/operations/item_transfer.php', 'label' => '商品を発送する', 'icon' => 'move'],
+    ['href' => '/operations/box_transfer.php',  'label' => '箱を発送する',   'icon' => 'truck', 'class' => 'button-secondary'],
+];
 require __DIR__ . '/../../includes/layout/header.php';
 ?>
 
 <?php if ($waitingCount > 0): ?>
     <p class="warning-box">
-        受取待ちが <strong><?= h((string)$waitingCount) ?> 件</strong> あります。
+        あなたの拠点に、受取待ちが <strong><?= h((string)$waitingCount) ?> 件</strong> あります。
         <a href="/transfers/?status=in_transit&relation=incoming">受取待ちを表示する</a>
     </p>
 <?php endif; ?>
@@ -109,49 +114,59 @@ require __DIR__ . '/../../includes/layout/header.php';
             <?php endforeach; ?>
         </select>
     </div>
-    <button type="submit">検索</button>
-    <a href="/transfers/?status=&relation=" class="button button-secondary">すべて表示</a>
-    <a href="/operations/item_transfer.php" class="button">商品を発送する</a>
-    <a href="/operations/box_transfer.php" class="button">箱を発送する</a>
+
+    <div class="search-actions">
+        <button type="submit"><?= icon('search') ?>検索</button>
+        <a href="/transfers/?status=&relation=" class="button button-secondary">すべて表示</a>
+    </div>
 </form>
 
-<p><?= count($transfers) ?> 件<?= count($transfers) === 200 ? '（新しい200件まで表示）' : '' ?></p>
-
-<?php if (empty($transfers)): ?>
-    <p>該当する移動はありません。</p>
-<?php else: ?>
-    <div class="table-wrap">
-        <table>
-            <tr>
-                <th>移動</th>
-                <th>種類</th>
-                <th>発送日時</th>
-                <th>送り元 → 送り先</th>
-                <th>内容</th>
-                <th>状態</th>
-                <th>発送者</th>
-            </tr>
-            <?php foreach ($transfers as $t): ?>
-                <?php
-                $isIncoming = $t['status'] === 'in_transit' && (int)$t['to_location_id'] === $myLoc;
-                ?>
-                <tr class="<?= $t['status'] === 'cancelled' ? 'is-inactive' : '' ?>">
-                    <td><a href="/transfers/show.php?id=<?= h((string)$t['id']) ?>">#<?= h((string)$t['id']) ?></a></td>
-                    <td><?= $t['type'] === 'box_transfer' ? '箱ごと' : '商品' ?></td>
-                    <td><?= h(date('Y/m/d H:i', strtotime($t['created_at']))) ?></td>
-                    <td><?= h($t['from_name']) ?> → <?= h($t['to_name']) ?></td>
-                    <td>
-                        <a href="/transfers/show.php?id=<?= h((string)$t['id']) ?>"><?= h($summaries[(int)$t['id']] ?? '') ?></a>
-                    </td>
-                    <td>
-                        <?= h(label('transfer', $t['status'])) ?>
-                        <?php if ($isIncoming): ?><br><strong class="emphasis-note">受取待ち</strong><?php endif; ?>
-                    </td>
-                    <td><?= h($t['user_name']) ?></td>
-                </tr>
-            <?php endforeach; ?>
-        </table>
+<div class="card">
+    <div class="card-head">
+        <span>
+            <strong><?= h((string)count($transfers)) ?></strong> 件
+            <?php if (count($transfers) === 200): ?><span class="note">（新しい200件まで表示）</span><?php endif; ?>
+        </span>
     </div>
-<?php endif; ?>
+
+    <?php if (empty($transfers)): ?>
+        <p class="empty">条件に合う移動はありません。</p>
+    <?php else: ?>
+        <div class="table-wrap table-scroll">
+            <table>
+                <tr>
+                    <th>移動</th>
+                    <th>種類</th>
+                    <th>発送日時</th>
+                    <th>送り元 → 送り先</th>
+                    <th>内容</th>
+                    <th>状態</th>
+                    <th>発送者</th>
+                </tr>
+                <?php foreach ($transfers as $t): ?>
+                    <?php
+                    $isIncoming = $t['status'] === 'in_transit' && (int)$t['to_location_id'] === $myLoc;
+                    ?>
+                    <tr class="<?= $t['status'] === 'cancelled' ? 'is-inactive' : '' ?>">
+                        <td><a class="code" href="/transfers/show.php?id=<?= h((string)$t['id']) ?>">#<?= h((string)$t['id']) ?></a></td>
+                        <td class="nowrap"><?= $t['type'] === 'box_transfer' ? '箱ごと' : '商品' ?></td>
+                        <td class="nowrap"><?= h(date('Y/m/d H:i', strtotime($t['created_at']))) ?></td>
+                        <td class="nowrap"><?= h($t['from_name']) ?> → <?= h($t['to_name']) ?></td>
+                        <td class="nowrap">
+                            <a href="/transfers/show.php?id=<?= h((string)$t['id']) ?>"><?= h($summaries[(int)$t['id']] ?? '') ?></a>
+                        </td>
+                        <td class="nowrap">
+                            <span class="badge <?= h(transfer_badge_class($t['status'])) ?>"><?= h(label('transfer', $t['status'])) ?></span>
+                            <?php if ($isIncoming): ?>
+                                <div class="emphasis-note">あなたの拠点の受取待ち</div>
+                            <?php endif; ?>
+                        </td>
+                        <td class="nowrap"><?= h($t['user_name']) ?></td>
+                    </tr>
+                <?php endforeach; ?>
+            </table>
+        </div>
+    <?php endif; ?>
+</div>
 
 <?php require __DIR__ . '/../../includes/layout/footer.php'; ?>

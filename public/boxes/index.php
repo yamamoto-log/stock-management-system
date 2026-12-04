@@ -131,14 +131,15 @@ function season_labels(?string $seasons): string
     return implode('・', $names);
 }
 
-$pageTitle = '箱一覧';
+$pageTitle    = '箱一覧';
+$pageSubtitle = '箱ごとの中身と、どの拠点にあるかを確認できます。商品名で探すと、その商品が入っている箱が分かります。';
 require __DIR__ . '/../../includes/layout/header.php';
 ?>
 
 <form method="get" class="search-form">
     <div class="form-row">
         <label for="name">商品名</label>
-        <input type="text" id="name" name="name" value="<?= h($name) ?>">
+        <input type="text" id="name" name="name" value="<?= h($name) ?>" placeholder="例：訪問着">
     </div>
     <div class="form-row">
         <label for="category_id">カテゴリ</label>
@@ -182,55 +183,72 @@ require __DIR__ . '/../../includes/layout/header.php';
             <?php endforeach; ?>
         </select>
     </div>
-    <div class="form-row">
-        <label><input type="checkbox" name="only_empty" value="1" <?= $onlyEmpty ? 'checked' : '' ?>> 空の箱だけ表示する</label>
+
+    <div class="search-actions">
+        <button type="submit"><?= icon('search') ?>検索</button>
+        <a href="/boxes/" class="button button-secondary">条件をクリア</a>
     </div>
-    <div class="form-row">
+
+    <div class="search-options">
+        <label><input type="checkbox" name="only_empty" value="1" <?= $onlyEmpty ? 'checked' : '' ?>> 空の箱だけ表示する</label>
         <label><input type="checkbox" name="show_retired" value="1" <?= $showRetired ? 'checked' : '' ?>> 廃止した箱も表示する</label>
     </div>
-    <button type="submit">検索</button>
-    <a href="/boxes/" class="button button-secondary">条件をクリア</a>
 </form>
 
-<p><?= count($boxes) ?> 件</p>
+<div class="card">
+    <div class="card-head">
+        <span><strong><?= h((string)count($boxes)) ?></strong> 件</span>
+        <span class="note">「箱なし」は、店頭など、箱に入っていない商品の置き場所です。</span>
+    </div>
 
-<div class="table-wrap">
-    <table>
-        <tr>
-            <th>箱ID</th>
-            <th>拠点</th>
-            <th>状態</th>
-            <th>季節</th>
-            <th>カテゴリ</th>
-            <th>合計数</th>
-            <?php if ($hasProductFilter): ?><th>該当数</th><?php endif; ?>
-            <th>メモ</th>
-        </tr>
-        <?php foreach ($boxes as $box): ?>
-            <?php $isLoose = $box['loose_location_id'] !== null; ?>
-            <tr class="<?= $isLoose ? 'loose-row' : '' ?>">
-                <td>
-                    <a href="/boxes/show.php?id=<?= h((string)$box['id']) ?>">
-                        <?= $isLoose ? '箱なし' : h(box_code((int)$box['id'])) ?>
-                    </a>
-                </td>
-                <td><?= h($box['location_name']) ?></td>
-                <td><?= $isLoose ? '' : h(label('box', $box['status'])) ?></td>
-                <?php if ($isLoose): ?>
-                    <td>ー</td>
-                    <td>ー</td>
-                <?php else: ?>
-                    <td><?= h(season_labels($box['seasons'])) ?></td>
-                    <td><?= $box['category_names'] === null ? '（空）' : h($box['category_names']) ?></td>
-                <?php endif; ?>
-                <td class="num"><?= h((string)$box['total_qty']) ?></td>
-                <?php if ($hasProductFilter): ?>
-                    <td class="num"><?= h((string)$box['match_qty']) ?></td>
-                <?php endif; ?>
-                <td><?= $isLoose ? '店頭など、箱に入っていない商品' : nl2br(h($box['note'])) ?></td>
-            </tr>
-        <?php endforeach; ?>
-    </table>
+    <?php if (empty($boxes)): ?>
+        <p class="empty">条件に合う箱はありません。</p>
+    <?php else: ?>
+        <div class="table-wrap table-scroll">
+            <table>
+                <tr>
+                    <th>箱</th>
+                    <th>拠点</th>
+                    <th>状態</th>
+                    <th>季節</th>
+                    <th>カテゴリ</th>
+                    <th class="num">合計数</th>
+                    <?php if ($hasProductFilter): ?><th class="num">該当数</th><?php endif; ?>
+                    <th>メモ</th>
+                </tr>
+                <?php foreach ($boxes as $box): ?>
+                    <?php
+                    $isLoose   = $box['loose_location_id'] !== null;
+                    $isRetired = $box['status'] === 'retired';
+                    ?>
+                    <tr class="<?= $isLoose ? 'loose-row' : '' ?> <?= $isRetired ? 'is-inactive' : '' ?>">
+                        <td class="nowrap">
+                            <a class="code" href="/boxes/show.php?id=<?= h((string)$box['id']) ?>">
+                                <?= $isLoose ? '箱なし' : h(box_code((int)$box['id'])) ?>
+                            </a>
+                        </td>
+                        <td class="nowrap"><?= h($box['location_name']) ?></td>
+                        <td class="nowrap">
+                            <?php if (!$isLoose): ?>
+                                <span class="badge <?= h(box_badge_class($box['status'])) ?>"><?= h(label('box', $box['status'])) ?></span>
+                            <?php endif; ?>
+                        </td>
+                        <?php if ($isLoose): ?>
+                            <td class="muted">—</td>
+                            <td class="muted">—</td>
+                        <?php else: ?>
+                            <td class="nowrap"><?= h(season_labels($box['seasons'])) ?></td>
+                            <td class="nowrap"><?= $box['category_names'] === null ? '<span class="muted">（空）</span>' : h($box['category_names']) ?></td>
+                        <?php endif; ?>
+                        <td class="num qty"><?= h((string)$box['total_qty']) ?></td>
+                        <?php if ($hasProductFilter): ?>
+                            <td class="num"><?= h((string)$box['match_qty']) ?></td>
+                        <?php endif; ?>
+                        <td><?= $isLoose ? '<span class="muted">—</span>' : nl2br(h($box['note'])) ?></td>
+                    <?php endforeach; ?>
+            </table>
+        </div>
+    <?php endif; ?>
 </div>
 
 <?php require __DIR__ . '/../../includes/layout/footer.php'; ?>

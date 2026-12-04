@@ -90,7 +90,11 @@ foreach ($locations as $location) {
     }
 }
 
-$pageTitle = '拠点管理';
+$pageTitle    = '拠点管理';
+$pageSubtitle = '店舗や倉庫などの拠点を登録・編集できます。使わなくなった拠点は停止できます。';
+$pageActions  = [
+    ['href' => '/locations/edit.php', 'label' => '拠点を登録', 'icon' => 'plus'],
+];
 require __DIR__ . '/../../includes/layout/header.php';
 ?>
 
@@ -106,56 +110,61 @@ require __DIR__ . '/../../includes/layout/header.php';
             <?= csrf_field() ?>
             <input type="hidden" name="action" value="<?= h($confirmAction) ?>">
             <input type="hidden" name="location_id" value="<?= h((string)$confirmLocationId) ?>">
-            <button type="submit" name="step" value="commit">
-                <?= $confirmAction === 'stop' ? '停止する' : '再開する' ?>
-            </button>
+            <?php if ($confirmAction === 'stop'): ?>
+                <button type="submit" name="step" value="commit" class="button-danger">停止する</button>
+            <?php else: ?>
+                <button type="submit" name="step" value="commit">再開する</button>
+            <?php endif; ?>
             <a href="/locations/" class="button button-secondary">キャンセル</a>
         </form>
     </div>
 <?php endif; ?>
 
-<p class="button-row">
-    <a href="/locations/edit.php" class="button">拠点を登録する</a>
-</p>
+<div class="card">
+    <div class="card-head">
+        <span><strong><?= h((string)count($locations)) ?></strong> 件</span>
+        <span class="note">在庫数・箱の数・所属ユーザーがすべて0の拠点だけ停止できます。在庫数に、輸送中の商品は含みません。</span>
+    </div>
 
-<div class="table-wrap">
-    <table>
-        <tr>
-            <th>拠点名</th>
-            <th>状態</th>
-            <th>在庫数</th>
-            <th>箱の数</th>
-            <th>所属<br>ユーザー</th>
-            <th>備考</th>
-            <th>操作</th>
-        </tr>
-        <?php foreach ($locations as $location): ?>
-            <?php $isActive = $location['status'] === 'active'; ?>
-            <tr class="<?= $isActive ? '' : 'is-inactive' ?>">
-                <td><?= h($location['name']) ?></td>
-                <td><?= h(label('status', $location['status'])) ?></td>
-                <td class="num"><?= h((string)$location['stock_qty']) ?></td>
-                <td class="num"><?= h((string)$location['box_count']) ?></td>
-                <td class="num"><?= h((string)$location['user_count']) ?></td>
-                <td><?= nl2br(h($location['note'])) ?></td>
-                <td>
-                    <div class="button-row">
-                        <a href="/locations/edit.php?id=<?= h((string)$location['id']) ?>" class="button button-secondary">編集する</a>
-                        <form method="post">
-                            <?= csrf_field() ?>
-                            <input type="hidden" name="action" value="<?= $isActive ? 'stop' : 'restart' ?>">
-                            <input type="hidden" name="location_id" value="<?= h((string)$location['id']) ?>">
-                            <button type="submit" name="step" value="confirm" class="button-secondary">
-                                <?= $isActive ? '停止する' : '再開する' ?>
-                            </button>
-                        </form>
-                    </div>
-                </td>
+    <div class="table-wrap">
+        <table>
+            <tr>
+                <th>拠点名</th>
+                <th>状態</th>
+                <th class="num">在庫数</th>
+                <th class="num">箱の数</th>
+                <th class="num">所属ユーザー</th>
+                <th>備考</th>
+                <th>操作</th>
             </tr>
-        <?php endforeach; ?>
-    </table>
+            <?php foreach ($locations as $location): ?>
+                <?php $isActive = $location['status'] === 'active'; ?>
+                <tr class="<?= $isActive ? '' : 'is-inactive' ?>">
+                    <td class="nowrap"><strong><?= h($location['name']) ?></strong></td>
+                    <td class="nowrap">
+                        <span class="badge <?= $isActive ? 'badge-success' : 'badge-neutral' ?>"><?= h(label('status', $location['status'])) ?></span>
+                    </td>
+                    <td class="num qty"><?= h((string)$location['stock_qty']) ?></td>
+                    <td class="num"><?= h((string)$location['box_count']) ?></td>
+                    <td class="num"><?= h((string)$location['user_count']) ?></td>
+                    <td><?= ($location['note'] ?? '') === '' ? '<span class="muted">—</span>' : nl2br(h($location['note'])) ?></td>
+                    <td>
+                        <div class="button-row">
+                            <a href="/locations/edit.php?id=<?= h((string)$location['id']) ?>" class="button button-secondary button-sm">編集</a>
+                            <form method="post">
+                                <?= csrf_field() ?>
+                                <input type="hidden" name="action" value="<?= $isActive ? 'stop' : 'restart' ?>">
+                                <input type="hidden" name="location_id" value="<?= h((string)$location['id']) ?>">
+                                <button type="submit" name="step" value="confirm" class="button-secondary button-sm">
+                                    <?= $isActive ? '停止' : '再開' ?>
+                                </button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+            <?php endforeach; ?>
+        </table>
+    </div>
 </div>
-
-<p class="note">※ 在庫数・箱の数・所属ユーザーがすべて0の拠点だけ停止できます。在庫数に、輸送中の商品は含みません。</p>
 
 <?php require __DIR__ . '/../../includes/layout/footer.php'; ?>

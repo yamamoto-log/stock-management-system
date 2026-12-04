@@ -122,11 +122,34 @@ $isActive  = $box['status'] === 'active';
 $isEmpty   = empty($items);
 $boxTitle  = $isLoose ? $box['location_name'] . 'の箱なし' : box_code($boxId);
 
-$pageTitle = '箱詳細';
+// 保管場所変更で新しい箱を作った直後（URL に created=1）は、ラベルの書き方を案内する
+$isJustCreated = !$isLoose && isset($_GET['created']);
+
+// 状態のラベルの色（使用中＝緑、輸送中＝黄、廃止＝灰）
+$statusBadge = box_badge_class($box['status']);
+
+$pageTitle    = $boxTitle;
+$pageSubtitle = $isLoose
+    ? $box['location_name'] . 'の、店頭など箱に入っていない商品です。'
+    : $box['location_name'] . 'にある箱です。';
+
+// 見出しの右のボタン（この箱でできる操作）
+$pageActions = [];
+if ($isActive && !$isEmpty) {
+    $pageActions[] = ['href' => '/operations/relocation.php?box_id=' . $boxId, 'label' => '保管場所変更', 'icon' => 'layers'];
+}
+if (!$isLoose && $isActive) {
+    $pageActions[] = ['href' => '/operations/box_transfer.php?box_id=' . $boxId, 'label' => '箱ごと移動', 'icon' => 'truck', 'class' => 'button-secondary'];
+}
 require __DIR__ . '/../../includes/layout/header.php';
 ?>
 
-<h2><?= h($boxTitle) ?></h2>
+<?php if ($isJustCreated): ?>
+    <div class="label-notice">
+        <p>新しい箱を作りました。箱のラベルに、次の番号を書いてください。</p>
+        <p class="label-notice-code"><?= h(box_code($boxId)) ?></p>
+    </div>
+<?php endif; ?>
 
 <?php if ($confirmRetire): ?>
     <div class="confirm-box">
@@ -134,117 +157,127 @@ require __DIR__ . '/../../includes/layout/header.php';
         <form method="post" class="button-row">
             <?= csrf_field() ?>
             <input type="hidden" name="action" value="retire">
-            <button type="submit" name="step" value="commit">廃止する</button>
+            <button type="submit" name="step" value="commit" class="button-danger">廃止する</button>
             <a href="<?= h($backTo) ?>" class="button button-secondary">キャンセル</a>
         </form>
     </div>
 <?php endif; ?>
 
-<div class="table-wrap">
-    <table class="detail-table">
-        <tr>
-            <th>拠点</th>
-            <td><?= h($box['location_name']) ?></td>
-        </tr>
-        <?php if ($isLoose): ?>
-            <tr>
-                <th>保管場所</th>
-                <td>店頭など、箱に入っていない商品</td>
-            </tr>
-        <?php else: ?>
-            <tr>
-                <th>状態</th>
-                <td><?= h(label('box', $box['status'])) ?></td>
-            </tr>
-            <tr>
-                <th>メモ</th>
-                <td>
-                    <?php if ($showMemoForm && $box['status'] !== 'retired'): ?>
-                        <form method="post">
-                            <?= csrf_field() ?>
-                            <input type="hidden" name="action" value="memo">
-                            <textarea name="note" rows="3"><?= h($memoInput) ?></textarea>
-                            <?php if ($memoError !== ''): ?>
-                                <p class="field-error"><?= h($memoError) ?></p>
-                            <?php endif; ?>
-                            <p class="button-row">
-                                <button type="submit">保存する</button>
-                                <a href="<?= h($backTo) ?>" class="button button-secondary">キャンセル</a>
-                            </p>
-                        </form>
-                    <?php else: ?>
-                        <?= nl2br(h($box['note'])) ?>
-                    <?php endif; ?>
-                </td>
-            </tr>
-            <tr>
-                <th>作成日</th>
-                <td><?= h(date('Y/m/d', strtotime($box['created_at']))) ?></td>
-            </tr>
-        <?php endif; ?>
-    </table>
-</div>
-
-<p class="button-row">
-    <?php if ($isActive && !$isEmpty): ?>
-        <a href="/operations/relocation.php?box_id=<?= h((string)$boxId) ?>" class="button">保管場所変更</a>
-    <?php endif; ?>
-    <?php if (!$isLoose && $isActive): ?>
-        <a href="/operations/box_transfer.php?box_id=<?= h((string)$boxId) ?>" class="button">箱ごと移動</a>
-    <?php endif; ?>
-    <?php if (!$isLoose && $box['status'] !== 'retired' && !$showMemoForm): ?>
-        <a href="<?= h($backTo) ?>&edit_memo=1" class="button button-secondary">メモを編集する</a>
-    <?php endif; ?>
-    <?php if (!$isLoose && $isActive && $isEmpty): ?>
-<form method="post">
-    <?= csrf_field() ?>
-    <input type="hidden" name="action" value="retire">
-    <button type="submit" name="step" value="confirm" class="button-secondary">廃止する</button>
-</form>
-<?php endif; ?>
-</p>
-
-<h2>中身</h2>
-
-<?php if ($isEmpty): ?>
-    <p>この箱は空です。</p>
-<?php else: ?>
+<div class="card">
+    <div class="card-head">
+        <h2>箱の情報</h2>
+    </div>
     <div class="table-wrap">
-        <table>
+        <table class="detail-table">
             <tr>
-                <th>商品コード</th>
-                <th>商品名</th>
-                <th>サイズ</th>
-                <th>カテゴリ</th>
-                <th>季節</th>
-                <th>色</th>
-                <th>柄</th>
-                <th>数量</th>
+                <th>拠点</th>
+                <td><?= h($box['location_name']) ?></td>
             </tr>
-            <?php foreach ($items as $item): ?>
+            <?php if ($isLoose): ?>
                 <tr>
-                    <td>
-                        <a href="/products/show.php?id=<?= h((string)$item['id']) ?>">
-                            <?= h(product_code((int)$item['id'])) ?>
-                        </a>
-                    </td>
-                    <td><?= h($item['name']) ?></td>
-                    <td><?= h($item['size']) ?></td>
-                    <td><?= h($item['category_name']) ?></td>
-                    <td><?= h(label('season', $item['season'])) ?></td>
-                    <td><?= h($item['color']) ?></td>
-                    <td><?= h($item['pattern']) ?></td>
-                    <td class="num"><?= h((string)$item['qty']) ?></td>
+                    <th>保管場所</th>
+                    <td>店頭など、箱に入っていない商品</td>
                 </tr>
-            <?php endforeach; ?>
-            <tr class="subtotal-row">
-                <td colspan="7">合計</td>
-                <td class="num"><?= h((string)$total) ?></td>
-            </tr>
+            <?php else: ?>
+                <tr>
+                    <th>状態</th>
+                    <td><span class="badge <?= h($statusBadge) ?>"><?= h(label('box', $box['status'])) ?></span></td>
+                </tr>
+                <tr>
+                    <th>メモ</th>
+                    <td>
+                        <?php if ($showMemoForm && $box['status'] !== 'retired'): ?>
+                            <form method="post">
+                                <?= csrf_field() ?>
+                                <input type="hidden" name="action" value="memo">
+                                <textarea name="note" rows="3" aria-label="メモ"><?= h($memoInput) ?></textarea>
+                                <?php if ($memoError !== ''): ?>
+                                    <p class="field-error"><?= h($memoError) ?></p>
+                                <?php endif; ?>
+                                <div class="button-row">
+                                    <button type="submit" class="button-sm">保存する</button>
+                                    <a href="<?= h($backTo) ?>" class="button button-secondary button-sm">キャンセル</a>
+                                </div>
+                            </form>
+                        <?php else: ?>
+                            <?= ($box['note'] ?? '') === '' ? '<span class="muted">—</span>' : nl2br(h($box['note'])) ?>
+                            <?php if ($box['status'] !== 'retired'): ?>
+                                <a href="<?= h($backTo) ?>&edit_memo=1" class="inline-link">編集</a>
+                            <?php endif; ?>
+                        <?php endif; ?>
+                    </td>
+                </tr>
+                <tr>
+                    <th>作成日</th>
+                    <td><?= h(date('Y/m/d', strtotime($box['created_at']))) ?></td>
+                </tr>
+            <?php endif; ?>
         </table>
     </div>
-<?php endif; ?>
+</div>
 
-<p><a href="/boxes/">箱一覧に戻る</a></p>
+<div class="card">
+    <div class="card-head">
+        <h2>中身</h2>
+        <?php if (!$isEmpty): ?>
+            <span class="note"><?= h((string)count($items)) ?> 種類・合計 <strong><?= h((string)$total) ?></strong> 点</span>
+        <?php endif; ?>
+    </div>
+
+    <?php if ($isEmpty): ?>
+        <p class="empty">この箱は空です。</p>
+    <?php else: ?>
+        <div class="table-wrap">
+            <table>
+                <tr>
+                    <th>商品コード</th>
+                    <th>商品名</th>
+                    <th>サイズ</th>
+                    <th>カテゴリ</th>
+                    <th>季節</th>
+                    <th>色</th>
+                    <th>柄</th>
+                    <th class="num">数量</th>
+                </tr>
+                <?php foreach ($items as $item): ?>
+                    <tr>
+                        <td>
+                            <a class="code" href="/products/show.php?id=<?= h((string)$item['id']) ?>">
+                                <?= h(product_code((int)$item['id'])) ?>
+                            </a>
+                        </td>
+                        <td class="nowrap"><?= h($item['name']) ?></td>
+                        <td><?= ($item['size'] ?? '') === '' ? '<span class="muted">—</span>' : h($item['size']) ?></td>
+                        <td class="nowrap"><?= h($item['category_name']) ?></td>
+                        <td class="nowrap"><?= h(label('season', $item['season'])) ?></td>
+                        <td><?= ($item['color'] ?? '') === '' ? '<span class="muted">—</span>' : h($item['color']) ?></td>
+                        <td><?= ($item['pattern'] ?? '') === '' ? '<span class="muted">—</span>' : h($item['pattern']) ?></td>
+                        <td class="num qty"><?= h((string)$item['qty']) ?></td>
+                    </tr>
+                <?php endforeach; ?>
+                <tr class="subtotal-row">
+                    <td colspan="7">合計</td>
+                    <td class="num"><?= h((string)$total) ?></td>
+                </tr>
+            </table>
+        </div>
+    <?php endif; ?>
+</div>
+
+<?php if (!$isLoose && $isActive && $isEmpty && !$confirmRetire): ?>
+    <div class="card danger-zone">
+        <div class="card-body">
+            <div>
+                <strong>この箱を廃止する</strong>
+                <p class="note">空の箱だけ廃止できます。廃止すると、保管場所の選択肢に表示されなくなります。</p>
+            </div>
+            <form method="post">
+                <?= csrf_field() ?>
+                <input type="hidden" name="action" value="retire">
+                <button type="submit" name="step" value="confirm" class="button-danger button-sm">廃止する</button>
+            </form>
+        </div>
+    </div>
+<?php endif; ?>
 
 <?php require __DIR__ . '/../../includes/layout/footer.php'; ?>
