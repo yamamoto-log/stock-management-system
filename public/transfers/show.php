@@ -171,16 +171,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 // ---------------------------------------------------------------
 $products = product_options($pdo);
 
+$hasSnapshot = false;   // 発送したときの中身の記録があるか（箱ごと移動のみ）
+
 if ($isBoxTransfer) {
-    // ★ 箱ごとに、今の中身を取り出す
-    $stmt = $pdo->prepare(
-        'SELECT ob.box_id, s.product_id, s.qty
-         FROM operation_boxes ob
-         LEFT JOIN stocks s ON s.box_id = ob.box_id
-         WHERE ob.operation_id = ?
-         ORDER BY ob.box_id, s.product_id'
-    );
+    // ★ 発送したときの中身の記録があるか
+    //    （記録の仕組みを入れる前に発送した移動には、記録がない）
+    $stmt = $pdo->prepare('SELECT COUNT(*) FROM operation_box_items WHERE operation_id = ?');
     $stmt->execute([$operationId]);
+    $hasSnapshot = (int)$stmt->fetchColumn() > 0;
+
+    if ($hasSnapshot) {
+        // 記録があれば、発送したときの中身
+        $stmt = $pdo->prepare(
+            'SELECT ob.box_id, obi.product_id, obi.qty
+             FROM operation_boxes ob
+             LEFT JOIN operation_box_items obi
+                    ON obi.operation_id = ob.operation_id AND obi.box_id = ob.box_id
+             WHERE ob.operation_id = ?
+             ORDER BY ob.box_id, obi.product_id'
+        );
+    } else {
+        // 記録がなければ、今の中身
+        $stmt = $pdo->prepare(
+            'SELECT ob.box_id, s.product_id, s.qty
+             FROM operation_boxes ob
+             LEFT JOIN stocks s ON s.box_id = ob.box_id
+             WHERE ob.operation_id = ?
+             ORDER BY ob.box_id, s.product_id'
+        );
+    }
+    $stmt->execute([$operationId]);
+
     $boxLines = [];
     foreach ($stmt->fetchAll() as $row) {
         $boxId = (int)$row['box_id'];
@@ -335,7 +356,7 @@ require __DIR__ . '/../../includes/layout/header.php';
             <table>
                 <tr>
                     <th>箱</th>
-                    <th>中身（現在）</th>
+                    <th><?= $hasSnapshot ? '中身（発送したとき）' : '中身（今）' ?></th>
                     <th class="num">点数</th>
                 </tr>
                 <?php foreach ($boxLines as $boxId => $boxLine): ?>
@@ -357,9 +378,9 @@ require __DIR__ . '/../../includes/layout/header.php';
                 <?php endforeach; ?>
             </table>
         </div>
-        <?php if (!$isInTransit): ?>
+        <?php if (!$hasSnapshot): ?>
             <div class="card-foot">
-                中身は、今の箱の中身です。受取後や取消後に入れ替えた場合は、発送したときの中身と異なります。
+                この移動は、発送したときの中身の記録がないため、今の箱の中身を表示しています。受取後や取消後に入れ替えた場合は、発送したときの中身と異なります。
             </div>
         <?php endif; ?>
 
