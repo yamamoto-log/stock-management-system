@@ -176,6 +176,8 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
                 // ★ 箱を輸送中にする。中身（stocks）は動かさない
                 $pdo->prepare("UPDATE boxes SET status = 'in_transit' WHERE id = ?")->execute([$boxId]);
                 add_operation_box($pdo, $operationId, $boxId);
+                // ★ 発送したときの中身を記録する（あとで中身が変わっても、何を送ったか分かるように）
+                add_operation_box_items($pdo, $operationId, $boxId);
             }
 
             $pdo->commit();

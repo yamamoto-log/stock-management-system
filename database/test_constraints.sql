@@ -131,6 +131,28 @@ INSERT INTO operation_items (operation_id, product_id, qty, from_box_id, to_box_
 INSERT INTO operation_items (operation_id, product_id, qty, from_box_id, to_box_id, returned_box_id)
   VALUES (1, 1, 1, NULL, 1, 2);
 
+-- ---------------------------------------------------------------
+-- T21 operation_box_items（箱ごと移動で、発送したときの箱の中身）
+--     失敗しても DB に残らないように、トランザクションの中で試して ROLLBACK する
+-- ---------------------------------------------------------------
+START TRANSACTION;
+
+-- T21a 数量が0 → エラー（CHECK 制約 ck_operation_box_items_qty）
+INSERT INTO operation_box_items (operation_id, box_id, product_id, qty)
+SELECT operation_id, box_id, (SELECT MIN(id) FROM products), 0
+  FROM operation_boxes LIMIT 1;
+
+-- T21b その移動で送っていない（存在しない）移動と箱の組 → エラー（外部キー fk_operation_box_items_box）
+INSERT INTO operation_box_items (operation_id, box_id, product_id, qty)
+SELECT (SELECT MAX(id) + 1 FROM operations), (SELECT MIN(id) FROM boxes), (SELECT MIN(id) FROM products), 1;
+
+-- T21c 存在しない商品 → エラー（外部キー fk_operation_box_items_product）
+INSERT INTO operation_box_items (operation_id, box_id, product_id, qty)
+SELECT operation_id, box_id, (SELECT MAX(id) + 1 FROM products), 1
+  FROM operation_boxes LIMIT 1;
+
+ROLLBACK;
+
 -- ---------------------------------------------------------------------
 -- 外部キーの RESTRICT
 -- ---------------------------------------------------------------------

@@ -252,6 +252,22 @@ function add_operation_box(PDO $pdo, int $operationId, int $boxId): void
 }
 
 /**
+ * 箱ごと移動で、発送したときの箱の中身を記録する
+ * （在庫は動かさない。stocks の今の中身を operation_box_items にコピーするだけ）
+ * 呼ぶ前に、箱をロックしておくこと（コピーしている間に中身が変わらないように）
+ */
+function add_operation_box_items(PDO $pdo, int $operationId, int $boxId): void
+{
+    $stmt = $pdo->prepare(
+        'INSERT INTO operation_box_items (operation_id, box_id, product_id, qty)
+         SELECT ?, box_id, product_id, qty
+           FROM stocks
+          WHERE box_id = ?'
+    );
+    $stmt->execute([$operationId, $boxId]);
+}
+
+/**
  * 移動の内容の要約を返す
  * [移動ID => '訪問着 ×3 ほか1件' / 'BOX-0004 ほか1箱']
  */

@@ -191,3 +191,18 @@ CREATE TABLE operation_boxes (
   CONSTRAINT fk_operation_boxes_operation_id FOREIGN KEY (operation_id) REFERENCES operations(id) ON DELETE RESTRICT,
   CONSTRAINT fk_operation_boxes_box_id       FOREIGN KEY (box_id)       REFERENCES boxes(id)      ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+------------------------------------------------------------------------------------------------------------------------------------------
+-- 10. operation_box_items（箱ごと移動で、発送したときの箱の中身。記録用）  ※ operation_boxes, products を参照
+--     在庫の増減ではないので、check_consistency.sql の計算には入れない
+CREATE TABLE operation_box_items (
+  operation_id INT UNSIGNED NOT NULL,
+  box_id       INT UNSIGNED NOT NULL,
+  product_id   INT UNSIGNED NOT NULL,
+  qty          INT UNSIGNED NOT NULL,
+  PRIMARY KEY (operation_id, box_id, product_id),
+  CONSTRAINT ck_operation_box_items_qty CHECK (qty > 0),
+  CONSTRAINT fk_operation_box_items_box     FOREIGN KEY (operation_id, box_id) REFERENCES operation_boxes(operation_id, box_id) ON DELETE RESTRICT,
+  CONSTRAINT fk_operation_box_items_product FOREIGN KEY (product_id)           REFERENCES products(id)                          ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
