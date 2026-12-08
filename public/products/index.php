@@ -37,10 +37,22 @@ foreach ($locations as $location) {
 // ---------------------------------------------------------------
 // 2. 検索条件に合わせて、SQL を組み立てる
 // ---------------------------------------------------------------
+// 所属拠点（自拠点）の番号と名前。商品一覧では、絞り込まずにいつも自拠点の在庫数を出す
+$myLocationId = $user['location_id'];
+$stmt = $pdo->prepare('SELECT name FROM locations WHERE id = ?');
+$stmt->execute([$myLocationId]);
+$myLocationName = (string)$stmt->fetchColumn();
+
+// 拠点の条件で自拠点を選んだときは、同じ列が2つにならないように「選んだ拠点」の列を出さない
+$showSelectedColumn = $locationId > 0 && $locationId !== $myLocationId;
+
 $where  = [];   // WHERE に並べる条件
 $params = [];   // 条件に渡す値（? の順番と同じ順に入れる）
 
-// 拠点を選んだときだけ、その拠点の在庫数の列を追加する
+// 自拠点の在庫数（いつも出す。輸送中の箱は含めない）
+$params[] = $myLocationId;
+
+// 拠点を選んだときだけ、その拠点の在庫数の列を追加する（絞り込みにも使う）
 $locationColumn = '';
 if ($locationId > 0) {
     $locationColumn = ",
@@ -80,7 +92,8 @@ $sql = "
                WHERE o.type = 'item_transfer'
                  AND o.status = 'in_transit'
                  AND oi.product_id = p.id
-             ) AS transit_qty
+             ) AS transit_qty,
+           COALESCE(SUM(CASE WHEN b.status <> 'in_transit' AND b.location_id = ? THEN s.qty END), 0) AS own_qty
            $locationColumn
     FROM products p
     JOIN categories c  ON c.id = p.category_id
@@ -194,7 +207,8 @@ require __DIR__ . '/../../includes/layout/header.php';
                     <th>季節</th>
                     <th>色</th>
                     <th>柄</th>
-                    <?php if ($locationId > 0): ?>
+                    <th class="num">在庫数<br>（<?= h($myLocationName) ?>）</th>
+                    <?php if ($showSelectedColumn): ?>
                         <th class="num">在庫数<br>（<?= h($selectedLocationName) ?>）</th>
                     <?php endif; ?>
                     <th class="num">在庫数<br>（全拠点）</th>
@@ -220,7 +234,8 @@ require __DIR__ . '/../../includes/layout/header.php';
                         <td class="nowrap"><?= h(label('season', $product['season'])) ?></td>
                         <td class="nowrap"><?= ($product['color'] ?? '') === '' ? '<span class="muted">—</span>' : h($product['color']) ?></td>
                         <td class="nowrap"><?= ($product['pattern'] ?? '') === '' ? '<span class="muted">—</span>' : h($product['pattern']) ?></td>
-                        <?php if ($locationId > 0): ?>
+                        <td class="num <?= (int)$product['own_qty'] === 0 ? 'muted' : 'qty' ?>"><?= h((string)$product['own_qty']) ?></td>
+                        <?php if ($showSelectedColumn): ?>
                             <td class="num qty"><?= h((string)$product['location_qty']) ?></td>
                         <?php endif; ?>
                         <td class="num qty"><?= h((string)$product['total_qty']) ?></td>
