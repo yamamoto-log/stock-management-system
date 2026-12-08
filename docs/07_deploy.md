@@ -56,7 +56,7 @@ flowchart LR
 | DB_NAME | Filess.io の DB 名 |
 | DB_USER | Filess.io のユーザー名 |
 | DB_PASSWORD | Filess.io のパスワード |
-| TRUST_PROXY | `true`（Render の入口が HTTPS だったことを、X-Forwarded-Proto ヘッダーで判断するため） |
+| TRUST_PROXY | `true`。Render の中継の後ろで動いていることを示す。① Render の入口が HTTPS だったことを、X-Forwarded-Proto ヘッダーで判断する ② ログインの制限で使う利用者の IP アドレスを、True-Client-IP ヘッダーから取る |
 
 入れないもの：
 
@@ -70,6 +70,8 @@ flowchart LR
 | debug の初期値 | 指定がなければ false。本番で設定し忘れても、エラーの詳細が出ない |
 | DB との通信 | Filess.io は暗号化なしの接続も受け付けるため、DB 側では強制できない。アプリ側（includes/db.php）で、本番では必ず証明書を指定して接続する。証明書で、接続先が本物かも確かめる |
 | HTTPS の判定 | Render では、コンテナの Apache には HTTP で届く。X-Forwarded-Proto を見て HTTPS と判断し、Cookie に Secure を付ける。ただし、このヘッダーは誰でも付けられるので、TRUST_PROXY=true のときだけ信じる |
+| 利用者の IP アドレス | Render では REMOTE_ADDR に中継の IP が入る。X-Forwarded-For は Render の中継が消さずに付け足すだけなので、利用者が自分で書いた値が混ざる。Cloudflare が付ける True-Client-IP を、TRUST_PROXY=true のときだけ使う。ログインの試行回数の制限で、IP アドレスごとに失敗を数えるために使う |
+| ログインの試行回数 | ログインID×IPで15分以内に5回、IPだけで20回失敗したら、しばらくログインできない。ログインIDだけで数えると、他人がわざと失敗してデモの管理者を止められるため、IP と組にした |
 | 公開フォルダ | Apache のドキュメントルートを public/ にした。config/ や includes/ は URL で開けない |
 | コンテナに入れないもの | .dockerignore で、.git・config/database.php・database/・notes/ を除いた |
 | 本番のパスワード | 開発用とは別のものでハッシュ値を作った。開発用のハッシュ値は過去に GitHub にコミットしてしまったため、本番では使えないことを確認した |
@@ -181,6 +183,7 @@ sudo -E docker run --rm \
 | Cookie（PHPSESSID） | Secure・HttpOnly に ✓、SameSite が Lax |
 | テストシナリオの主な流れの後、check_consistency.sql | 0行 |
 | 実物のスマートフォン | ログイン・出庫（数字のキーボード）・受取確認ができる |
+| ログインに1回失敗したあと、login_attempts を見る | ip_address が Render の中継ではなく、自分の IP アドレスになっている |
 
 ## 7. 更新するとき
 
@@ -188,7 +191,33 @@ sudo -E docker run --rm \
 | --- | --- |
 | コード | main にマージ（push）するだけ。Render が自動で build して入れ替える |
 | 環境変数 | Render の Environment で変えて「Save and deploy」。「Save only」にした場合は、Manual Deploy → Deploy latest commit |
-| DB の構造（テーブル・列・制約） | Filess.io に接続して ALTER を実行する。schema.sql も同じ内容に直す |
+| DB の構造（テーブル・列・制約） | 下の 7-1 の手順。schema.sql も同じ内容に直す |
+
+### 7-1. DB の構造を変えるとき
+
+表や列を足す Issue では、**DB の変更を先、それを使うコードを後**にする。先に表を作っておけば、古いコードはその表を使わないので困らない。逆にすると、表がないあいだに画面を使われたときにエラーになる。
+
+1. 開発の DB で表を作り、動作確認をする
+2. PR を作る（まだマージしない）
+3. 本番の DB に接続する（プロジェクトのフォルダで実行する）
+
+   ```
+   mariadb -h ホスト名 -P ポート番号 -u ユーザー名 -p --ssl --ssl-verify-server-cert DB名
+   ```
+
+4. `\s` で暗号化（SSL: Cipher in use …）を、`SELECT DATABASE();` と `SHOW TABLES;` で本番であることを確かめる
+5. schema.sql の**追加した部分の CREATE TABLE（または ALTER TABLE）だけ**を実行する。**`source database/schema.sql` は実行しない**（全部の表が作り直され、本番のデータが消える）
+6. `SHOW CREATE TABLE 表の名前\G` で、変わったことを確かめる
+7. 既存のデータを補う必要があれば、ここで行う
+8. `exit` して、PR をマージする（Render が自動で更新する）
+9. 本番の画面で動作を確かめる
+
+これまでの変更：
+
+| Issue | 変更 | 7 で行ったこと |
+| --- | --- | --- |
+| 箱ごと移動で、発送したときの中身を記録する | operation_box_items を追加 | 輸送中の前の箱ごと移動に、今の中身を記録した |
+| ログインの試行回数を制限する | login_attempts を追加 | なし |
 
 ## 8. デモのデータを元に戻すとき
 

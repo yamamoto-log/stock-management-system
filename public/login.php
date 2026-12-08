@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/bootstrap.php';
+require_once __DIR__ . '/../includes/login_throttle.php';
 
 // すでにログインしていれば、ダッシュボードへ
 if (current_user() !== null) {
@@ -15,29 +16,43 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $loginId  = trim($_POST['login_id'] ?? '');
     $password = $_POST['password'] ?? '';
 
-    // 利用中のユーザーだけを探す（停止中のユーザーはログインできない。
-    // ログイン中に停止された場合は、current_user() が次の画面でログアウトさせる）
-    $stmt = getDb()->prepare(
-        'SELECT id, password_hash, name, role, location_id
-         FROM users
-         WHERE login_id = ? AND status = ?'
-    );
-    $stmt->execute([$loginId, 'active']);
-    $user = $stmt->fetch();
+    $pdo        = getDb();
+    $ip         = client_ip();
+    $throttleId = throttle_login_id($loginId);
 
-    if ($user && password_verify($password, $user['password_hash'])) {
-        // ログイン成功：セッションIDを作り直してから、ユーザー情報を保存（セッション固定攻撃対策）
-        session_regenerate_id(true);
-        $_SESSION['user'] = [
-            'id'          => (int)$user['id'],
-            'name'        => $user['name'],
-            'role'        => $user['role'],
-            'location_id' => (int)$user['location_id'],
-        ];
-        redirect('/dashboard.php');
+    if (login_is_locked($pdo, $throttleId, $ip)) {
+        // 続けて失敗している：パスワードを確かめずに止める（止めている間の試行は記録しない）
+        $error = 'ログインに続けて失敗したため、しばらくログインできません。時間をおいてもう一度お試しください。';
+    } else {
+        // 利用中のユーザーだけを探す（停止中のユーザーはログインできない。
+        // ログイン中に停止された場合は、current_user() が次の画面でログアウトさせる）
+        $stmt = $pdo->prepare(
+            'SELECT id, password_hash, name, role, location_id
+             FROM users
+             WHERE login_id = ? AND status = ?'
+        );
+        $stmt->execute([$loginId, 'active']);
+        $user = $stmt->fetch();
+
+        if ($user && password_verify($password, $user['password_hash'])) {
+            // ログイン成功：失敗の記録を消す
+            clear_login_failures($pdo, $throttleId, $ip);
+
+            // セッションIDを作り直してから、ユーザー情報を保存（セッション固定攻撃対策）
+            session_regenerate_id(true);
+            $_SESSION['user'] = [
+                'id'          => (int)$user['id'],
+                'name'        => $user['name'],
+                'role'        => $user['role'],
+                'location_id' => (int)$user['location_id'],
+            ];
+            redirect('/dashboard.php');
+        }
+
+        // 失敗：存在しないログインIDでも同じように記録し、同じメッセージにする
+        record_login_failure($pdo, $throttleId, $ip);
+        $error = 'ログインIDまたはパスワードが正しくありません。';
     }
-
-    $error = 'ログインIDまたはパスワードが正しくありません。';
 }
 
 $pageTitle      = 'ログイン';
