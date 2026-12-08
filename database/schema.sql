@@ -21,6 +21,7 @@ DROP TABLE IF EXISTS products;
 DROP TABLE IF EXISTS users;
 DROP TABLE IF EXISTS categories;
 DROP TABLE IF EXISTS locations;
+DROP TABLE IF EXISTS login_attempts;
 
 -- ---------------------------------------------------------------------
 -- 1. locations（拠点）
@@ -193,9 +194,10 @@ CREATE TABLE operation_boxes (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 
-------------------------------------------------------------------------------------------------------------------------------------------
+-- ---------------------------------------------------------------------
 -- 10. operation_box_items（箱ごと移動で、発送したときの箱の中身。記録用）  ※ operation_boxes, products を参照
 --     在庫の増減ではないので、check_consistency.sql の計算には入れない
+-- ---------------------------------------------------------------------
 CREATE TABLE operation_box_items (
   operation_id INT UNSIGNED NOT NULL,
   box_id       INT UNSIGNED NOT NULL,
@@ -205,4 +207,19 @@ CREATE TABLE operation_box_items (
   CONSTRAINT ck_operation_box_items_qty CHECK (qty > 0),
   CONSTRAINT fk_operation_box_items_box     FOREIGN KEY (operation_id, box_id) REFERENCES operation_boxes(operation_id, box_id) ON DELETE RESTRICT,
   CONSTRAINT fk_operation_box_items_product FOREIGN KEY (product_id)           REFERENCES products(id)                          ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- ---------------------------------------------------------------------
+-- 11. login_attempts（ログインに失敗した記録。総当たり攻撃を止めるために使う）
+--     存在しないログインIDの失敗も記録するので、users への外部キーは付けない
+-- ---------------------------------------------------------------------
+CREATE TABLE login_attempts (
+  id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  login_id     VARCHAR(50)  NOT NULL,
+  ip_address   VARCHAR(45)  NOT NULL,
+  attempted_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  INDEX idx_login_attempts_login_ip (login_id, ip_address, attempted_at),
+  INDEX idx_login_attempts_ip       (ip_address, attempted_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
