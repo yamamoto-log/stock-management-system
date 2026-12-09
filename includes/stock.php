@@ -102,31 +102,78 @@ function stock_options(PDO $pdo, int $locationId): array
 }
 
 /**
- * stock_options() の選択肢を、保管場所ごとの見出し（optgroup）つきの <option> にする
- * $selected：選ばれている選択肢のキー（'箱ID:商品ID'）
+ * 明細で「保管場所 → 商品」の順に選ぶための一覧
+ * stock_options() の「箱ID:商品ID」を、保管場所ごとにまとめ直す
+ * 戻り値：[
+ *   ['id' => 箱ID, 'label' => 'BOX-0004（メモ）', 'items' => [
+ *       ['id' => 商品ID, 'label' => 'P-0001 訪問着 …', 'qty' => 残数], …
+ *   ]], …
+ * ]
+ * （JavaScript に渡したときに順番が変わらないように、連想配列ではなく配列にする）
  */
-function stock_option_tags(array $stockOptions, string $selected = ''): string
+function stock_choices(array $stockOptions, array $storages, array $products): array
 {
-    $html         = '';
-    $currentGroup = null;
-
+    $byBox = [];
     foreach ($stockOptions as $key => $option) {
-        // 保管場所が変わったら、見出しを閉じて新しく始める
-        if ($option['group'] !== $currentGroup) {
-            if ($currentGroup !== null) {
-                $html .= '</optgroup>';
-            }
-            $html .= '<optgroup label="' . h($option['group']) . '">';
-            $currentGroup = $option['group'];
+        [$boxId, $productId] = array_map('intval', explode(':', (string)$key));
+        if (!isset($byBox[$boxId])) {
+            $byBox[$boxId] = [
+                'id'    => $boxId,
+                'label' => $storages[$boxId] ?? box_code($boxId),
+                'items' => [],
+            ];
         }
-        $html .= '<option value="' . h((string)$key) . '"'
-            . ((string)$key === $selected ? ' selected' : '') . '>'
-            . h($option['item_label']) . '</option>';
+        $byBox[$boxId]['items'][] = [
+            'id'    => $productId,
+            'label' => $products[$productId] ?? product_code($productId),
+            'qty'   => (int)$option['qty'],
+        ];
     }
-    if ($currentGroup !== null) {
-        $html .= '</optgroup>';
+    return array_values($byBox);
+}
+
+/**
+ * stock_key（"箱ID:商品ID"）を、[箱ID, 商品ID] の文字列に分ける
+ * 片方だけ選ばれている（"5:" など）ときも、選ばれている方を残す
+ */
+function split_stock_key(string $key): array
+{
+    $parts = explode(':', $key, 2);
+    return [$parts[0] ?? '', $parts[1] ?? ''];
+}
+
+/**
+ * 保管場所の選択肢（<option> のタグ）
+ */
+function box_option_tags(array $choices, string $selectedBoxId = ''): string
+{
+    $html = '';
+    foreach ($choices as $box) {
+        $id    = (string)$box['id'];
+        $html .= '<option value="' . h($id) . '"' . ($id === $selectedBoxId ? ' selected' : '') . '>'
+            . h($box['label']) . '</option>';
     }
     return $html;
+}
+
+/**
+ * 選んだ保管場所の中にある商品の選択肢（<option> のタグ）
+ */
+function product_option_tags(array $choices, string $boxId, string $selectedProductId = ''): string
+{
+    foreach ($choices as $box) {
+        if ((string)$box['id'] !== $boxId) {
+            continue;
+        }
+        $html = '';
+        foreach ($box['items'] as $item) {
+            $id    = (string)$item['id'];
+            $html .= '<option value="' . h($id) . '"' . ($id === $selectedProductId ? ' selected' : '') . '>'
+                . h($item['label'] . '（残り ' . $item['qty'] . '）') . '</option>';
+        }
+        return $html;
+    }
+    return '';
 }
 
 // ---------------------------------------------------------------

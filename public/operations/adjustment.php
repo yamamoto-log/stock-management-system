@@ -27,12 +27,14 @@ $isIncrease = $mode === 'increase';
 $formKey = 'adjustment_' . $mode . '_' . $locationId;
 
 // 増やすときは入庫と同じ選択肢、減らすときは出庫と同じ選択肢
+$choices = [];   // 減らすときの「保管場所 → 商品」の一覧（増やすときは使わない）
 if ($isIncrease) {
     $products   = product_options($pdo);
     $storages   = storage_options($pdo, $locationId);
     $looseBoxId = array_key_first($storages);
 } else {
     $stockOptions = stock_options($pdo, $locationId);
+    $choices      = stock_choices($stockOptions, storage_options($pdo, $locationId), product_options($pdo));
 }
 
 // 関連する移動の候補（この拠点が関係する、受取済の商品移動。新しい50件）
@@ -148,10 +150,14 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
                 $lines[] = $line;
             }
         } else {
-            $stockKeys = $_POST['stock_key'] ?? [];
-            foreach ($stockKeys as $i => $stockKey) {
+            $boxIds     = $_POST['box_id'] ?? [];
+            $productIds = $_POST['product_id'] ?? [];
+            foreach ($boxIds as $i => $boxId) {
+                $boxId     = (string)$boxId;
+                $productId = (string)($productIds[$i] ?? '');
                 $line = [
-                    'stock_key' => (string)$stockKey,
+                    // 2つの選択欄を、今までと同じ "箱ID:商品ID" の形にする（チェックと登録の処理はそのまま）
+                    'stock_key' => ($boxId === '' && $productId === '') ? '' : $boxId . ':' . $productId,
                     'qty'       => trim((string)($qtys[$i] ?? '')),
                 ];
                 if ($line['stock_key'] === '' && $line['qty'] === '') {
@@ -404,9 +410,14 @@ require __DIR__ . '/../../includes/layout/header.php';
                                         <?php endforeach; ?>
                                     </select>
                                 <?php else: ?>
-                                    <select name="stock_key[]" aria-label="保管場所 / 商品">
-                                        <option value="">保管場所 / 商品を選択</option>
-                                        <?= stock_option_tags($stockOptions, $line['stock_key']) ?>
+                                    <?php [$lineBoxId, $lineProductId] = split_stock_key($line['stock_key']); ?>
+                                    <select name="box_id[]" aria-label="保管場所">
+                                        <option value="">保管場所を選択</option>
+                                        <?= box_option_tags($choices, $lineBoxId) ?>
+                                    </select>
+                                    <select name="product_id[]" aria-label="商品">
+                                        <option value=""><?= $lineBoxId === '' ? '先に保管場所を選択' : '商品を選択' ?></option>
+                                        <?= product_option_tags($choices, $lineBoxId, $lineProductId) ?>
                                     </select>
                                 <?php endif; ?>
                                 <input type="number" inputmode="numeric" name="qty[]" min="1" <?= $isIncrease ? 'max="9999"' : '' ?>
@@ -468,9 +479,12 @@ require __DIR__ . '/../../includes/layout/header.php';
                             <?php endforeach; ?>
                         </select>
                     <?php else: ?>
-                        <select name="stock_key[]" aria-label="保管場所 / 商品">
-                            <option value="">保管場所 / 商品を選択</option>
-                            <?= stock_option_tags($stockOptions) ?>
+                        <select name="box_id[]" aria-label="保管場所">
+                            <option value="">保管場所を選択</option>
+                            <?= box_option_tags($choices) ?>
+                        </select>
+                        <select name="product_id[]" aria-label="商品">
+                            <option value="">先に保管場所を選択</option>
                         </select>
                     <?php endif; ?>
                     <input type="number" inputmode="numeric" name="qty[]" min="1" <?= $isIncrease ? 'max="9999"' : '' ?> placeholder="数量" aria-label="数量">
@@ -479,6 +493,12 @@ require __DIR__ . '/../../includes/layout/header.php';
             </template>
         </form>
 
+        <?php if (!$isIncrease): ?>
+            <script type="application/json" id="stock-choices">
+                <?= json_encode($choices, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>
+            </script>
+            <script src="/assets/js/stock-picker.js"></script>
+        <?php endif; ?>
         <script src="/assets/js/lines.js"></script>
     <?php endif; ?>
 <?php endif; ?>
