@@ -29,10 +29,10 @@ $formKey = 'adjustment_' . $mode . '_' . $locationId;
 // 増やすときは入庫と同じ選択肢、減らすときは出庫と同じ選択肢
 $choices = [];   // 減らすときの「保管場所 → 商品」の一覧（増やすときは使わない）
 if ($isIncrease) {
-    $products   = product_options($pdo);
+    $products      = product_options($pdo);
     $productGroups = product_option_groups($pdo, $products);
-    $storages   = storage_options($pdo, $locationId);
-    $looseBoxId = array_key_first($storages);
+    $storages      = storage_options($pdo, $locationId);
+    $looseBoxId    = array_key_first($storages);
 } else {
     $stockOptions = stock_options($pdo, $locationId);
     $choices      = stock_choices($stockOptions, storage_options($pdo, $locationId), product_options($pdo));
@@ -401,9 +401,7 @@ require __DIR__ . '/../../includes/layout/header.php';
                                 <?php if ($isIncrease): ?>
                                     <select name="product_id[]" aria-label="商品">
                                         <option value="">商品を選択</option>
-                                        <?php foreach ($products as $id => $text): ?>
-                                            <option value="<?= h((string)$id) ?>" <?= (string)$id === $line['product_id'] ? 'selected' : '' ?>><?= h($text) ?></option>
-                                        <?php endforeach; ?>
+                                        <?= product_group_option_tags($productGroups, $line['product_id']) ?>
                                     </select>
                                     <select name="box_id[]" aria-label="入れる保管場所">
                                         <?php foreach ($storages as $id => $text): ?>
@@ -470,7 +468,7 @@ require __DIR__ . '/../../includes/layout/header.php';
                     <?php if ($isIncrease): ?>
                         <select name="product_id[]" aria-label="商品">
                             <option value="">商品を選択</option>
-                            <?= product_group_option_tags($productGroups, $line['product_id']) ?>
+                            <?= product_group_option_tags($productGroups) ?>
                         </select>
                         <select name="box_id[]" aria-label="入れる保管場所">
                             <?php foreach ($storages as $id => $text): ?>
