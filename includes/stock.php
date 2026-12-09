@@ -60,6 +60,48 @@ function product_options(PDO $pdo): array
 }
 
 /**
+ * 商品の選択肢を、カテゴリごとにまとめ直す（入庫・在庫調整の増やすで使う）
+ * $products は product_options() の結果（[商品ID => 表示名]）。ここにない商品（廃番など）は入れない
+ * 戻り値：['着物' => [商品ID => 表示名, …], '帯' => […], …]（カテゴリの番号の順）
+ */
+function product_option_groups(PDO $pdo, array $products): array
+{
+    $rows = $pdo->query(
+        'SELECT p.id, c.name AS category_name
+           FROM products p
+           JOIN categories c ON c.id = p.category_id
+          ORDER BY c.id, p.id'
+    )->fetchAll();
+
+    $groups = [];
+    foreach ($rows as $row) {
+        $id = (int)$row['id'];
+        if (isset($products[$id])) {
+            $groups[$row['category_name']][$id] = $products[$id];
+        }
+    }
+    return $groups;
+}
+
+/**
+ * カテゴリごとの見出し（optgroup）つきの、商品の選択肢（<option> のタグ）
+ */
+function product_group_option_tags(array $groups, string $selectedProductId = ''): string
+{
+    $html = '';
+    foreach ($groups as $categoryName => $items) {
+        $html .= '<optgroup label="' . h($categoryName) . '">';
+        foreach ($items as $id => $text) {
+            $id    = (string)$id;
+            $html .= '<option value="' . h($id) . '"' . ($id === $selectedProductId ? ' selected' : '') . '>'
+                . h($text) . '</option>';
+        }
+        $html .= '</optgroup>';
+    }
+    return $html;
+}
+
+/**
  * 拠点にある在庫の選択肢（出庫・減らす調整で使う）
  * 戻り値：['箱ID:商品ID' => ['box_id' => …, 'product_id' => …, 'qty' => …, 'label' => '箱なし / P-0001 訪問着 M（残 4）']]
  */
