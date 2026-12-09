@@ -22,6 +22,7 @@ $returnProductId = (int)($_GET['product_id'] ?? 0);
 
 $formKey  = 'stock_in_' . $locationId;
 $products = product_options($pdo);
+$productGroups = product_option_groups($pdo, $products);
 $storages = storage_options($pdo, $locationId);
 $looseBoxId = array_key_first($storages);   // 先頭は箱なし
 $reasons  = array_intersect_key(labels('reason'), array_flip(['purchase', 'initial', 'other']));
@@ -295,9 +296,7 @@ require __DIR__ . '/../../includes/layout/header.php';
                         <div class="line-row">
                             <select name="product_id[]" aria-label="商品">
                                 <option value="">商品を選択</option>
-                                <?php foreach ($products as $id => $text): ?>
-                                    <option value="<?= h((string)$id) ?>" <?= (string)$id === $line['product_id'] ? 'selected' : '' ?>><?= h($text) ?></option>
-                                <?php endforeach; ?>
+                                <?= product_group_option_tags($productGroups, $line['product_id']) ?>
                             </select>
                             <select name="box_id[]" aria-label="入れる保管場所">
                                 <?php foreach ($storages as $id => $text): ?>
@@ -349,9 +348,7 @@ require __DIR__ . '/../../includes/layout/header.php';
             <div class="line-row">
                 <select name="product_id[]" aria-label="商品">
                     <option value="">商品を選択</option>
-                    <?php foreach ($products as $id => $text): ?>
-                        <option value="<?= h((string)$id) ?>"><?= h($text) ?></option>
-                    <?php endforeach; ?>
+                    <?= product_group_option_tags($productGroups) ?>
                 </select>
                 <select name="box_id[]" aria-label="入れる保管場所">
                     <?php foreach ($storages as $id => $text): ?>

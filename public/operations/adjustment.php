@@ -30,6 +30,7 @@ $formKey = 'adjustment_' . $mode . '_' . $locationId;
 $choices = [];   // 減らすときの「保管場所 → 商品」の一覧（増やすときは使わない）
 if ($isIncrease) {
     $products   = product_options($pdo);
+    $productGroups = product_option_groups($pdo, $products);
     $storages   = storage_options($pdo, $locationId);
     $looseBoxId = array_key_first($storages);
 } else {
@@ -469,9 +470,7 @@ require __DIR__ . '/../../includes/layout/header.php';
                     <?php if ($isIncrease): ?>
                         <select name="product_id[]" aria-label="商品">
                             <option value="">商品を選択</option>
-                            <?php foreach ($products as $id => $text): ?>
-                                <option value="<?= h((string)$id) ?>"><?= h($text) ?></option>
-                            <?php endforeach; ?>
+                            <?= product_group_option_tags($productGroups, $line['product_id']) ?>
                         </select>
                         <select name="box_id[]" aria-label="入れる保管場所">
                             <?php foreach ($storages as $id => $text): ?>
