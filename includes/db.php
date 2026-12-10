@@ -55,8 +55,15 @@ function getDb(): PDO
     }
 
     $pdo = new PDO($dsn, $config['user'], $config['password'], $options);
-    
-    $pdo->exec("SET time_zone = '+09:00'");
+
+    // 接続したら、DB の初期値に頼らず、このアプリで使う設定を決める
+    // - time_zone：日時を日本時間でそろえる
+    // - sql_mode：strict モード。長すぎる文字や範囲外の値を、黙って切ったり変えたりせずエラーにする
+    //   （DB の初期値で有効なことが多いが、DB を移したときに無効だと、データが黙って変わってしまうため）
+    $pdo->exec(
+        "SET time_zone = '+09:00',
+             sql_mode  = 'STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION'"
+    );
 
     return $pdo;
 }
