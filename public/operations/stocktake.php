@@ -26,6 +26,9 @@ if (!isset($storages[$boxId])) {
     $boxId = 0;
 }
 
+// 箱なし（店頭）を数えるときは、注意書きを出す
+$isLooseBox = $boxId > 0 && $boxId === loose_box_id($pdo, $locationId);
+
 // 確認中の内容をしまう場所（箱ごとに分ける。別のタブで別の箱を数えても混ざらない）
 $formKey = 'stocktake_' . $boxId;
 
@@ -71,6 +74,23 @@ function box_contents(PDO $pdo, int $boxId): array
 function content_qtys(array $contents): array
 {
     return array_map(fn($item) => $item['qty'], $contents);
+}
+
+/**
+ * 登録の直前に、箱の中身の数を FOR UPDATE で読む（キーは商品 ID、キーの順に並べる）
+ * 先に lock_box() で箱をロックしておくこと
+ */
+function locked_box_qtys(PDO $pdo, int $boxId): array
+{
+    $stmt = $pdo->prepare('SELECT product_id, qty FROM stocks WHERE box_id = ? FOR UPDATE');
+    $stmt->execute([$boxId]);
+
+    $qtys = [];
+    foreach ($stmt->fetchAll() as $row) {
+        $qtys[(int)$row['product_id']] = (int)$row['qty'];
+    }
+    ksort($qtys);
+    return $qtys;
 }
 
 $contents      = $boxId > 0 ? box_contents($pdo, $boxId) : [];
@@ -248,8 +268,67 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     } elseif ($step === 'back') {
         $input = form_load($formKey) ?? empty_stocktake_input($contents);
     } elseif ($step === 'commit') {
-        // 登録は手順4で作る
-        set_flash('error', '登録はまだできません（手順4で作ります）。');
+        $input = form_load($formKey);
+        if ($input === null) {
+            set_flash('error', '確認中の内容が見つかりませんでした。別の画面で同じ操作をしたか、時間がたって無効になった可能性があります。もう一度入力してください。');
+            redirect($_SERVER['REQUEST_URI']);
+        }
+
+        try {
+            $pdo->beginTransaction();
+
+            // 箱をロックしてから、箱の中身を読む（ほかの操作は lock_box() で待たされる）
+            lock_box($pdo, $boxId, $locationId);
+            $locked = locked_box_qtys($pdo, $boxId);
+
+            // 画面を開いたときの記録の数と比べる。ちがえば、数え直してもらう
+            $expected = $input['expected'];
+            ksort($expected);
+            $current = content_qtys($contents);
+            ksort($current);
+            if ($locked !== $expected || $current !== $expected) {
+                throw new StockException('数えている間に、この箱の在庫が変わりました。もう一度数えてください。');
+            }
+            // 確認のあとで商品が廃番になったときなど
+            if (!empty(validate_stocktake($input, $contents, $products))) {
+                throw new StockException('確認のあとで、入力した内容が使えなくなりました。もう一度入力してください。');
+            }
+
+            $diffs = stocktake_diffs($input, $contents, $products);
+
+            $operationId = create_operation($pdo, [
+                'type'             => 'adjustment',
+                'user_id'          => $user['id'],
+                'from_location_id' => $locationId,
+                'to_location_id'   => $locationId,
+                'note'             => $input['note'],
+            ]);
+
+            foreach ($diffs as $diff) {
+                if ($diff['diff'] > 0) {
+                    add_stock($pdo, $boxId, $diff['product_id'], $diff['diff']);
+                    add_operation_item($pdo, $operationId, $diff['product_id'], $diff['diff'], null, $boxId);
+                } else {
+                    remove_stock($pdo, $boxId, $diff['product_id'], -$diff['diff'], $diff['name']);
+                    add_operation_item($pdo, $operationId, $diff['product_id'], -$diff['diff'], $boxId, null);
+                }
+            }
+
+            $pdo->commit();
+        } catch (StockException $e) {
+            $pdo->rollBack();
+            // 箱の中身が変わったので、最新の記録で入力し直してもらう
+            form_clear($formKey);
+            set_flash('error', $e->getMessage());
+            redirect($_SERVER['REQUEST_URI']);
+        } catch (Throwable $e) {
+            $pdo->rollBack();
+            throw $e;
+        }
+
+        form_clear($formKey);
+        set_flash('success', '棚卸しを登録しました（' . $storages[$boxId] . '・差があった ' . count($diffs) . ' 商品）。'
+            . '内容は履歴 #' . $operationId . ' で確認できます。');
         redirect($_SERVER['REQUEST_URI']);
     } else {
         redirect($_SERVER['REQUEST_URI']);
@@ -381,6 +460,9 @@ require __DIR__ . '/../../includes/layout/header.php';
                     <h2><?= h($storages[$boxId]) ?> の中身</h2>
                     <span class="note">実際に数えた数を入力します。なかった商品は 0 を入力します。</span>
                 </div>
+                <?php if ($isLooseBox): ?>
+                    <p class="warning-box">箱なし（店頭）は、貸し出した商品が戻ってから（閉店後など）数えてください。</p>
+                <?php endif; ?>
                 <?php if (empty($contents)): ?>
                     <p class="empty">記録上、この箱には商品が入っていません。入っていた商品は、下の「記録にない商品」に入力してください。</p>
                 <?php else: ?>
