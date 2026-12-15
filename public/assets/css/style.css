@@ -792,3 +792,6 @@ td .button-row { margin: 0; flex-wrap: nowrap; }
 
 /* 数の大きなカードを3つ並べる（商品の詳細の、拠点の在庫・輸送中・総数） */
 .stat-grid.stat-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+/* 表の中の数の入力欄（棚卸しの「実際の数」） */
+input.count-input { width: 6em; text-align: right; }
