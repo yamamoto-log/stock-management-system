@@ -131,35 +131,30 @@ INSERT INTO operation_items (operation_id, product_id, qty, from_box_id, to_box_
 INSERT INTO operation_items (operation_id, product_id, qty, from_box_id, to_box_id, returned_box_id)
   VALUES (1, 1, 1, NULL, 1, 2);
 
--- ---------------------------------------------------------------
--- T21 operation_box_items（箱ごと移動で、発送したときの箱の中身）
---     失敗しても DB に残らないように、トランザクションの中で試して ROLLBACK する
--- ---------------------------------------------------------------
-START TRANSACTION;
+-- ---------------------------------------------------------------------
+-- operation_box_items（箱ごと移動で、発送したときの箱の中身）
+-- ---------------------------------------------------------------------
+-- 準備：箱ごと移動（奈良店の箱2を本部へ発送）と、送った箱の記録（すべて成功するはず）
+INSERT INTO operations (id, type, user_id, from_location_id, to_location_id, status)
+  VALUES (3, 'box_transfer', 1, 1, 2, 'in_transit');
+INSERT INTO operation_boxes (operation_id, box_id) VALUES (3, 2);
 
--- T21a 数量が0 → エラー（CHECK 制約 ck_operation_box_items_qty）
-INSERT INTO operation_box_items (operation_id, box_id, product_id, qty)
-SELECT operation_id, box_id, (SELECT MIN(id) FROM products), 0
-  FROM operation_boxes LIMIT 1;
+-- T21a 期待：エラー（ck_operation_box_items_qty：数量0は不可）
+INSERT INTO operation_box_items (operation_id, box_id, product_id, qty) VALUES (3, 2, 1, 0);
 
--- T21b その移動で送っていない（存在しない）移動と箱の組 → エラー（外部キー fk_operation_box_items_box）
-INSERT INTO operation_box_items (operation_id, box_id, product_id, qty)
-SELECT (SELECT MAX(id) + 1 FROM operations), (SELECT MIN(id) FROM boxes), (SELECT MIN(id) FROM products), 1;
+-- T21b 期待：エラー（fk_operation_box_items_box：その移動で送っていない箱）
+INSERT INTO operation_box_items (operation_id, box_id, product_id, qty) VALUES (3, 3, 1, 1);
 
--- T21c 存在しない商品 → エラー（外部キー fk_operation_box_items_product）
-INSERT INTO operation_box_items (operation_id, box_id, product_id, qty)
-SELECT operation_id, box_id, (SELECT MAX(id) + 1 FROM products), 1
-  FROM operation_boxes LIMIT 1;
-
-ROLLBACK;
+-- T21c 期待：エラー（fk_operation_box_items_product：存在しない商品）
+INSERT INTO operation_box_items (operation_id, box_id, product_id, qty) VALUES (3, 2, 999, 1);
 
 -- ---------------------------------------------------------------------
 -- 外部キーの RESTRICT
 -- ---------------------------------------------------------------------
--- T21 期待：エラー（fk_stocks_product_id：在庫がある商品は削除できない）
+-- T22 期待：エラー（fk_stocks_product_id：在庫がある商品は削除できない）
 DELETE FROM products WHERE id = 1;
 
--- T22 期待：エラー（fk_boxes_location_id など：箱がある拠点は削除できない）
+-- T23 期待：エラー（fk_boxes_location_id など：箱がある拠点は削除できない）
 DELETE FROM locations WHERE id = 1;
 
 -- ---------------------------------------------------------------------
