@@ -12,6 +12,7 @@ SET NAMES utf8mb4;
 -- ---------------------------------------------------------------------
 -- 既存テーブルの削除（参照している側＝子から先に消す）
 -- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS operation_box_items;
 DROP TABLE IF EXISTS operation_boxes;
 DROP TABLE IF EXISTS operation_items;
 DROP TABLE IF EXISTS operations;
