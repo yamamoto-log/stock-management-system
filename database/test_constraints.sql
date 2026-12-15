@@ -151,7 +151,7 @@ INSERT INTO operation_box_items (operation_id, box_id, product_id, qty) VALUES (
 -- ---------------------------------------------------------------------
 -- 外部キーの RESTRICT
 -- ---------------------------------------------------------------------
--- T22 期待：エラー（fk_stocks_product_id：在庫がある商品は削除できない）
+-- T22 期待：エラー（fk_stocks_product_id・fk_operation_items_product_id など：在庫や記録がある商品は削除できない）
 DELETE FROM products WHERE id = 1;
 
 -- T23 期待：エラー（fk_boxes_location_id など：箱がある拠点は削除できない）
