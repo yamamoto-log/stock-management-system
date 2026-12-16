@@ -26,6 +26,7 @@ $navGroups = [
         ['/operations/stock_in.php',      '入庫',         'in'],
         ['/operations/stock_out.php',     '出庫',         'out'],
         ['/operations/adjustment.php',    '在庫調整',     'edit'],
+        ['/operations/stocktake.php',     '棚卸し',       'search'],
         ['/operations/relocation.php',    '保管場所変更', 'layers'],
         ['/operations/item_transfer.php', '商品移動',     'move'],
         ['/operations/box_transfer.php',  '箱ごと移動',   'truck'],
