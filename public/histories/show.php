@@ -60,8 +60,24 @@ $typeNames = [
 $typeName = $typeNames[$operation['type']] ?? $operation['type'];
 
 // 在庫調整は、明細の向きで「増やす」「減らす」が分かる
+// 棚卸しでは、増える商品と減る商品が1つの記録に混ざることがあるので、全部の行を見る
 if ($operation['type'] === 'adjustment' && !empty($lines)) {
-    $typeName .= $lines[0]['to_box_id'] !== null ? '（増やす）' : '（減らす）';
+    $hasIncrease = false;
+    $hasDecrease = false;
+    foreach ($lines as $line) {
+        if ($line['to_box_id'] !== null) {
+            $hasIncrease = true;
+        } else {
+            $hasDecrease = true;
+        }
+    }
+    if ($hasIncrease && $hasDecrease) {
+        $typeName .= '（増減）';
+    } elseif ($hasIncrease) {
+        $typeName .= '（増やす）';
+    } else {
+        $typeName .= '（減らす）';
+    }
 }
 
 // 関連する移動（在庫調整のみ）
