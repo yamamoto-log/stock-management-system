@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../../includes/bootstrap.php';
+require_once __DIR__ . '/../../includes/stock.php';
 require_login();
 
 $pdo = getDb();
@@ -118,6 +119,34 @@ $stmt->execute([$boxId]);
 $items = $stmt->fetchAll();
 $total = array_sum(array_column($items, 'qty'));
 
+// ---------------------------------------------------------------
+// 4. 移動の記録（箱ごと移動。箱なしは箱ごと移動できないので出さない）
+// ---------------------------------------------------------------
+$transfers    = [];
+$lastReceived = null;   // 最後に受け取った移動（「前の拠点」に使う）
+if (!$isLoose) {
+    $stmt = $pdo->prepare(
+        'SELECT o.id, o.status, o.created_at, o.received_at, o.cancelled_at,
+                fl.name AS from_name, tl.name AS to_name
+         FROM operation_boxes ob
+         JOIN operations o ON o.id  = ob.operation_id
+         JOIN locations fl ON fl.id = o.from_location_id
+         JOIN locations tl ON tl.id = o.to_location_id
+         WHERE ob.box_id = ?
+         ORDER BY o.created_at DESC, o.id DESC'
+    );
+    $stmt->execute([$boxId]);
+    $transfers = $stmt->fetchAll();
+
+    // 新しい順に並んでいるので、最初に見つかった受取済の移動が「最後に受け取った移動」
+    foreach ($transfers as $transfer) {
+        if ($transfer['status'] === 'received') {
+            $lastReceived = $transfer;
+            break;
+        }
+    }
+}
+
 $isActive  = $box['status'] === 'active';
 $isEmpty   = empty($items);
 $boxTitle  = $isLoose ? $box['location_name'] . 'の箱なし' : box_code($boxId);
@@ -208,6 +237,17 @@ require __DIR__ . '/../../includes/layout/header.php';
                     </td>
                 </tr>
                 <tr>
+                    <th>前の拠点</th>
+                    <td>
+                        <?php if ($lastReceived === null): ?>
+                            <span class="muted">—</span>
+                        <?php else: ?>
+                            <?= h($lastReceived['from_name']) ?>
+                            <span class="muted">（<?= h(date('Y/m/d', strtotime($lastReceived['received_at']))) ?> 受取）</span>
+                        <?php endif; ?>
+                    </td>
+                </tr>
+                <tr>
                     <th>作成日</th>
                     <td><?= h(date('Y/m/d', strtotime($box['created_at']))) ?></td>
                 </tr>
@@ -263,6 +303,46 @@ require __DIR__ . '/../../includes/layout/header.php';
         </div>
     <?php endif; ?>
 </div>
+
+<?php if (!$isLoose): ?>
+    <div class="card">
+        <div class="card-head">
+            <h2>移動の記録</h2>
+            <span class="note">箱ごと移動の記録（新しい順）</span>
+        </div>
+
+        <?php if (empty($transfers)): ?>
+            <p class="empty">この箱の移動の記録はありません。</p>
+        <?php else: ?>
+            <div class="table-wrap">
+                <table>
+                    <tr>
+                        <th>移動</th>
+                        <th>発送日</th>
+                        <th>送り元 → 送り先</th>
+                        <th>状態</th>
+                        <th>受取・取消の日</th>
+                    </tr>
+                    <?php foreach ($transfers as $transfer): ?>
+                        <?php
+                        // 受取・取消の日（輸送中はまだないので「—」）
+                        $doneAt = $transfer['received_at'] ?? $transfer['cancelled_at'];
+                        ?>
+                        <tr>
+                            <td><a class="code" href="/transfers/show.php?id=<?= h((string)$transfer['id']) ?>">#<?= h((string)$transfer['id']) ?></a></td>
+                            <td class="nowrap"><?= h(date('Y/m/d', strtotime($transfer['created_at']))) ?></td>
+                            <td class="nowrap"><?= h($transfer['from_name']) ?> → <?= h($transfer['to_name']) ?></td>
+                            <td><span class="badge <?= h(transfer_badge_class($transfer['status'])) ?>"><?= h(label('transfer', $transfer['status'])) ?></span></td>
+                            <td class="nowrap">
+                                <?= $doneAt === null ? '<span class="muted">—</span>' : h(date('Y/m/d', strtotime($doneAt))) ?>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                </table>
+            </div>
+        <?php endif; ?>
+    </div>
+<?php endif; ?>
 
 <?php if (!$isLoose && $isActive && $isEmpty && !$confirmRetire): ?>
     <div class="card danger-zone">
