@@ -111,6 +111,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
                 $message = $action === 'receive'
                     ? '受取確認をしました。箱は中身ごと' . $transfer['to_name'] . 'の所属になりました。'
+                    . '下の明細で、箱のメモが今の状態に合っているか確かめてください（「本部に送る用」など、移動の前のメモが残っていないか）。'
                     : '発送を取り消しました。箱は' . $transfer['from_name'] . 'で使用中に戻りました。';
             } else {
                 // ②-商品移動：明細を取り出す
@@ -211,6 +212,16 @@ if ($isBoxTransfer) {
             // [商品ID, 商品名, 数量]（商品ID は、商品の詳細へのリンクに使う）
             $boxLines[$boxId]['items'][] = [$productId, $products[$productId] ?? product_code($productId), (int)$row['qty']];
             $boxLines[$boxId]['total']  += (int)$row['qty'];
+        }
+    }
+    // ★ 受取済のときは、箱の今のメモを出す（届いたあとに、移動の前のメモが残っていないか見直すため）
+    $boxMemos = [];
+    if ($transfer['status'] === 'received' && !empty($boxLines)) {
+        $placeholders = implode(',', array_fill(0, count($boxLines), '?'));
+        $stmt = $pdo->prepare("SELECT id, note, status FROM boxes WHERE id IN ($placeholders)");
+        $stmt->execute(array_keys($boxLines));
+        foreach ($stmt->fetchAll() as $row) {
+            $boxMemos[(int)$row['id']] = $row;
         }
     }
 } else {
@@ -358,6 +369,7 @@ require __DIR__ . '/../../includes/layout/header.php';
                     <th>箱</th>
                     <th><?= $hasSnapshot ? '中身（発送したとき）' : '中身（今）' ?></th>
                     <th class="num">点数</th>
+                    <?php if ($isReceived): ?><th>メモ（今）</th><?php endif; ?>
                 </tr>
                 <?php foreach ($boxLines as $boxId => $boxLine): ?>
                     <tr>
@@ -374,6 +386,15 @@ require __DIR__ . '/../../includes/layout/header.php';
                             <?php endif; ?>
                         </td>
                         <td class="num qty"><?= h((string)$boxLine['total']) ?></td>
+                        <?php if ($isReceived): ?>
+                            <?php $memoBox = $boxMemos[$boxId] ?? null; ?>
+                            <td>
+                                <?= ($memoBox['note'] ?? '') === '' ? '<span class="muted">—</span>' : nl2br(h($memoBox['note'])) ?>
+                                <?php if ($memoBox !== null && $memoBox['status'] !== 'retired'): ?>
+                                    <a href="/boxes/show.php?id=<?= h((string)$boxId) ?>&edit_memo=1" class="inline-link">編集</a>
+                                <?php endif; ?>
+                            </td>
+                        <?php endif; ?>
                     </tr>
                 <?php endforeach; ?>
             </table>
