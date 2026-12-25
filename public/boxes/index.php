@@ -17,6 +17,7 @@ $locationId  = isset($_GET['location_id'])
     ? (int)$_GET['location_id']
     : ($user['role'] === 'admin' ? 0 : $user['location_id']);
 $onlyEmpty   = isset($_GET['only_empty']);
+$sort        = $_GET['sort'] ?? 'location';
 $showRetired = isset($_GET['show_retired']);
 
 if (!array_key_exists($target, labels('target'))) {
@@ -24,6 +25,15 @@ if (!array_key_exists($target, labels('target'))) {
 }
 if (!array_key_exists($season, labels('season'))) {
     $season = '';
+}
+// 並び順（ORDER BY は ? で渡せないので、決めておいた候補の中から選ぶ）
+$sortOptions = [
+    'location'     => ['拠点順',               'b.location_id, (b.loose_location_id IS NULL), b.id'],
+    // 一度も数えていない箱（NULL）を先に、そのあと数えた日が古い順
+    'last_counted' => ['最終棚卸しが古い順',   '(b.last_counted_at IS NOT NULL), b.last_counted_at, b.location_id, b.id'],
+];
+if (!isset($sortOptions[$sort])) {
+    $sort = 'location';
 }
 
 $categories = $pdo->query('SELECT id, name FROM categories ORDER BY id')->fetchAll();
@@ -98,7 +108,7 @@ if ($hasProductFilter) {
 }
 
 $sql = "
-    SELECT b.id, b.loose_location_id, b.status, b.note,
+    SELECT b.id, b.loose_location_id, b.status, b.note, b.last_counted_at,
            l.name AS location_name,
            COALESCE(SUM(s.qty), 0) AS total_qty,
            GROUP_CONCAT(DISTINCT p.season
@@ -116,7 +126,7 @@ $sql = "
 if ($onlyEmpty) {
     $sql .= ' HAVING total_qty = 0';
 }
-$sql .= ' ORDER BY b.location_id, (b.loose_location_id IS NULL), b.id';
+$sql .= ' ORDER BY ' . $sortOptions[$sort][1];
 
 $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
@@ -183,7 +193,14 @@ require __DIR__ . '/../../includes/layout/header.php';
             <?php endforeach; ?>
         </select>
     </div>
-
+    <div class="form-row">
+        <label for="sort">並び順</label>
+        <select id="sort" name="sort">
+            <?php foreach ($sortOptions as $value => [$text, $orderBy]): ?>
+                <option value="<?= h($value) ?>" <?= $sort === $value ? 'selected' : '' ?>><?= h($text) ?></option>
+            <?php endforeach; ?>
+        </select>
+    </div>
     <div class="search-actions">
         <button type="submit"><?= icon('search') ?>検索</button>
         <a href="/boxes/" class="button button-secondary">条件をクリア</a>
@@ -215,6 +232,7 @@ require __DIR__ . '/../../includes/layout/header.php';
                     <th class="num">合計数</th>
                     <?php if ($hasProductFilter): ?><th class="num">該当数</th><?php endif; ?>
                     <th>メモ</th>
+                    <th>最終棚卸し</th>
                 </tr>
                 <?php foreach ($boxes as $box): ?>
                     <?php
@@ -245,7 +263,13 @@ require __DIR__ . '/../../includes/layout/header.php';
                             <td class="num"><?= h((string)$box['match_qty']) ?></td>
                         <?php endif; ?>
                         <td><?= $isLoose ? '<span class="muted">—</span>' : nl2br(h($box['note'])) ?></td>
-                    <?php endforeach; ?>
+                        <td class="nowrap">
+                            <?= $box['last_counted_at'] === null
+                                ? '<span class="muted">未実施</span>'
+                                : h(date('Y/m/d', strtotime($box['last_counted_at']))) ?>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
             </table>
         </div>
     <?php endif; ?>

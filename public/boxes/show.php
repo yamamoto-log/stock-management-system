@@ -11,9 +11,10 @@ $pdo = getDb();
 $boxId = (int)($_GET['id'] ?? 0);
 
 $stmt = $pdo->prepare(
-    'SELECT b.*, l.name AS location_name
+    'SELECT b.*, l.name AS location_name, u.name AS counted_by_name
      FROM boxes b
      JOIN locations l ON l.id = b.location_id
+     LEFT JOIN users u ON u.id = b.last_counted_by
      WHERE b.id = ?'
 );
 $stmt->execute([$boxId]);
@@ -207,6 +208,18 @@ require __DIR__ . '/../../includes/layout/header.php';
                     <th>保管場所</th>
                     <td>店頭など、箱に入っていない商品</td>
                 </tr>
+                <tr>
+                    <th>最終棚卸し</th>
+                    <td>
+                        <?php if ($box['last_counted_at'] === null): ?>
+                            <span class="muted">まだ数えていません</span>
+                        <?php else: ?>
+                            <?= h(date('Y/m/d', strtotime($box['last_counted_at']))) ?>
+                            <span class="muted">（<?= h($box['counted_by_name']) ?>）</span>
+                        <?php endif; ?>
+                        <a href="/operations/stocktake.php?location_id=<?= h((string)$box['location_id']) ?>&box_id=<?= h((string)$boxId) ?>" class="inline-link">棚卸しする</a>
+                    </td>
+                </tr>
             <?php else: ?>
                 <tr>
                     <th>状態</th>
@@ -233,6 +246,20 @@ require __DIR__ . '/../../includes/layout/header.php';
                             <?php if ($box['status'] !== 'retired'): ?>
                                 <a href="<?= h($backTo) ?>&edit_memo=1" class="inline-link">編集</a>
                             <?php endif; ?>
+                        <?php endif; ?>
+                    </td>
+                </tr>
+                <tr>
+                    <th>最終棚卸し</th>
+                    <td>
+                        <?php if ($box['last_counted_at'] === null): ?>
+                            <span class="muted">まだ数えていません</span>
+                        <?php else: ?>
+                            <?= h(date('Y/m/d', strtotime($box['last_counted_at']))) ?>
+                            <span class="muted">（<?= h($box['counted_by_name']) ?>）</span>
+                        <?php endif; ?>
+                        <?php if ($box['status'] === 'active'): ?>
+                            <a href="/operations/stocktake.php?location_id=<?= h((string)$box['location_id']) ?>&box_id=<?= h((string)$boxId) ?>" class="inline-link">棚卸しする</a>
                         <?php endif; ?>
                     </td>
                 </tr>
