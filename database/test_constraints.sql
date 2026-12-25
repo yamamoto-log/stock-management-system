@@ -65,6 +65,9 @@ INSERT INTO boxes (location_id, loose_location_id) VALUES (2, 2);
 -- T08 期待：エラー（ck_boxes_loose_location_id：箱なし用の箱は箱ごと移動できない）
 UPDATE boxes SET location_id = 2 WHERE id = 1;
 
+-- T08b 期待：エラー（ck_boxes_last_counted：棚卸しした人だけで日時がない）
+UPDATE boxes SET last_counted_by = 1 WHERE id = 2;
+
 -- ---------------------------------------------------------------------
 -- operations
 -- ---------------------------------------------------------------------

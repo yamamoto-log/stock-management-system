@@ -101,13 +101,17 @@ CREATE TABLE boxes (
   loose_location_id INT UNSIGNED NULL DEFAULT NULL,
   status            ENUM('active','in_transit','retired') NOT NULL DEFAULT 'active',
   note              TEXT         NULL DEFAULT NULL,
+  last_counted_at   DATETIME     NULL DEFAULT NULL,
+  last_counted_by   INT UNSIGNED NULL DEFAULT NULL,
   created_at        DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at        DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   CONSTRAINT uk_boxes_loose_location_id UNIQUE (loose_location_id),
   CONSTRAINT fk_boxes_location_id       FOREIGN KEY (location_id)       REFERENCES locations(id) ON DELETE RESTRICT,
   CONSTRAINT fk_boxes_loose_location_id FOREIGN KEY (loose_location_id) REFERENCES locations(id) ON DELETE RESTRICT,
-  CONSTRAINT ck_boxes_loose_location_id CHECK (loose_location_id IS NULL OR loose_location_id = location_id)
+  CONSTRAINT fk_boxes_last_counted_by   FOREIGN KEY (last_counted_by)   REFERENCES users(id)     ON DELETE RESTRICT,
+  CONSTRAINT ck_boxes_loose_location_id CHECK (loose_location_id IS NULL OR loose_location_id = location_id),
+  CONSTRAINT ck_boxes_last_counted      CHECK ((last_counted_by IS NULL) = (last_counted_at IS NULL))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------
