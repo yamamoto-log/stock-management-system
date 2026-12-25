@@ -219,6 +219,7 @@ sudo -E docker run --rm \
 | --- | --- | --- |
 | 箱ごと移動で、発送したときの中身を記録する | operation_box_items を追加 | 輸送中の前の箱ごと移動に、今の中身を記録した |
 | ログインの試行回数を制限する | login_attempts を追加 | なし |
+| 箱ごとに最後に棚卸しした日時を記録する | boxes に last_counted_at・last_counted_by を追加 | なし（今ある箱は「未実施」から始める） |
 
 ## 8. デモのデータを元に戻すとき
 
