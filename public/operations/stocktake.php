@@ -257,11 +257,8 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
         }
 
         if (empty($errors)) {
+            // 差がなくても確認画面を出す（「棚卸しを記録する」で、数えたことだけを記録する）
             $diffs = stocktake_diffs($input, $contents, $products);
-            if (empty($diffs)) {
-                set_flash('success', '記録と実際の数に差はありませんでした。在庫はそのままです。');
-                redirect($_SERVER['REQUEST_URI']);
-            }
             form_save($formKey, $input);
             $showConfirm = true;
         }
@@ -296,23 +293,31 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
             $diffs = stocktake_diffs($input, $contents, $products);
 
-            $operationId = create_operation($pdo, [
-                'type'             => 'adjustment',
-                'user_id'          => $user['id'],
-                'from_location_id' => $locationId,
-                'to_location_id'   => $locationId,
-                'note'             => $input['note'],
-            ]);
+            // 差があるときだけ、在庫調整として記録する（差がなければ在庫は変わらないので、履歴には出さない）
+            $operationId = null;
+            if (!empty($diffs)) {
+                $operationId = create_operation($pdo, [
+                    'type'             => 'adjustment',
+                    'user_id'          => $user['id'],
+                    'from_location_id' => $locationId,
+                    'to_location_id'   => $locationId,
+                    'note'             => $input['note'],
+                ]);
 
-            foreach ($diffs as $diff) {
-                if ($diff['diff'] > 0) {
-                    add_stock($pdo, $boxId, $diff['product_id'], $diff['diff']);
-                    add_operation_item($pdo, $operationId, $diff['product_id'], $diff['diff'], null, $boxId);
-                } else {
-                    remove_stock($pdo, $boxId, $diff['product_id'], -$diff['diff'], $diff['name']);
-                    add_operation_item($pdo, $operationId, $diff['product_id'], -$diff['diff'], $boxId, null);
+                foreach ($diffs as $diff) {
+                    if ($diff['diff'] > 0) {
+                        add_stock($pdo, $boxId, $diff['product_id'], $diff['diff']);
+                        add_operation_item($pdo, $operationId, $diff['product_id'], $diff['diff'], null, $boxId);
+                    } else {
+                        remove_stock($pdo, $boxId, $diff['product_id'], -$diff['diff'], $diff['name']);
+                        add_operation_item($pdo, $operationId, $diff['product_id'], -$diff['diff'], $boxId, null);
+                    }
                 }
             }
+
+            // 差があってもなくても、箱に「最後に棚卸しした日時と人」を記録する
+            $pdo->prepare('UPDATE boxes SET last_counted_at = NOW(), last_counted_by = ? WHERE id = ?')
+                ->execute([$user['id'], $boxId]);
 
             $pdo->commit();
         } catch (StockException $e) {
@@ -327,8 +332,12 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
         }
 
         form_clear($formKey);
-        set_flash('success', '棚卸しを登録しました（' . $storages[$boxId] . '・差があった ' . count($diffs) . ' 商品）。'
-            . '内容は履歴 #' . $operationId . ' で確認できます。');
+        if ($operationId === null) {
+            set_flash('success', '棚卸しを記録しました（' . $storages[$boxId] . '・差はありませんでした）。');
+        } else {
+            set_flash('success', '棚卸しを登録しました（' . $storages[$boxId] . '・差があった ' . count($diffs) . ' 商品）。'
+                . '内容は履歴 #' . $operationId . ' で確認できます。');
+        }
         redirect($_SERVER['REQUEST_URI']);
     } else {
         redirect($_SERVER['REQUEST_URI']);
@@ -339,7 +348,9 @@ $isOtherLocation = $locationId !== $user['location_id'];
 
 $pageTitle    = '棚卸し';
 $pageSubtitle = $showConfirm
-    ? 'まだ登録されていません。内容を確かめて「調整する」を押してください。'
+    ? (empty($diffs)
+        ? 'まだ記録されていません。内容を確かめて「棚卸しを記録する」を押してください。'
+        : 'まだ登録されていません。内容を確かめて「調整する」を押してください。')
     : '箱の中身を数えて、実際の数を入力します。記録との差の分だけ、在庫を直します。';
 require __DIR__ . '/../../includes/layout/header.php';
 ?>
@@ -376,32 +387,38 @@ require __DIR__ . '/../../includes/layout/header.php';
 
         <div class="card-head card-head-sub">
             <h2>記録と実際の数の差</h2>
-            <span class="note">差がある <?= h((string)count($diffs)) ?> 商品（差がない商品は表示していません）</span>
+            <?php if (!empty($diffs)): ?>
+                <span class="note">差がある <?= h((string)count($diffs)) ?> 商品（差がない商品は表示していません）</span>
+            <?php endif; ?>
         </div>
-        <div class="table-wrap">
-            <table>
-                <tr>
-                    <th>商品</th>
-                    <th class="num">記録</th>
-                    <th class="num">実際</th>
-                    <th class="num">差</th>
-                </tr>
-                <?php foreach ($diffs as $diff): ?>
+        <?php if (empty($diffs)): ?>
+            <p class="empty">記録と実際の数に差はありません。在庫はそのままで、この箱を数えたことだけを記録します。</p>
+        <?php else: ?>
+            <div class="table-wrap">
+                <table>
                     <tr>
-                        <td><?= h($diff['name']) ?></td>
-                        <td class="num"><?= h((string)$diff['before']) ?></td>
-                        <td class="num"><?= h((string)$diff['after']) ?></td>
-                        <td class="num qty"><?= $diff['diff'] > 0 ? '+' : '−' ?><?= h((string)abs($diff['diff'])) ?></td>
+                        <th>商品</th>
+                        <th class="num">記録</th>
+                        <th class="num">実際</th>
+                        <th class="num">差</th>
                     </tr>
-                <?php endforeach; ?>
-            </table>
-        </div>
+                    <?php foreach ($diffs as $diff): ?>
+                        <tr>
+                            <td><?= h($diff['name']) ?></td>
+                            <td class="num"><?= h((string)$diff['before']) ?></td>
+                            <td class="num"><?= h((string)$diff['after']) ?></td>
+                            <td class="num qty"><?= $diff['diff'] > 0 ? '+' : '−' ?><?= h((string)abs($diff['diff'])) ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                </table>
+            </div>
+        <?php endif; ?>
     </div>
 
     <form method="post" class="button-row">
         <?= csrf_field() ?>
         <button type="submit" name="step" value="back" class="button-secondary">入力に戻る</button>
-        <button type="submit" name="step" value="commit"><?= icon('edit') ?>調整する</button>
+        <button type="submit" name="step" value="commit"><?= icon('edit') ?><?= empty($diffs) ? '棚卸しを記録する' : '調整する' ?></button>
     </form>
 
 <?php else: ?>
